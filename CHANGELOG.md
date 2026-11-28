@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- **Comparing images:** grid previews now scale up or down to fit their cells without cropping or stretching the original raster. Two landscape images stack vertically in a narrow plot panel and sit side by side when there is more room horizontally. The Spatial view keeps its calibrated axes.
+
 - Saving and reopening an HDF5 workspace now preserves group and object order.
 
 - **DataLab logo:** on systems without the Century Gothic font, such as a fresh Windows 11 installation without Microsoft Office, the logo of the welcome screen and of the About dialog was displayed with another font. It now looks the same on every system (fixes [Issue #137](https://github.com/DataLab-Platform/web/issues/137)).
