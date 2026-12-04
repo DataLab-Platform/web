@@ -183,9 +183,10 @@ test.describe("Remote control via postMessage", () => {
     }, ids);
     expect(selected).toEqual([ids.first, ids.second]);
     await expect.poll(selection).toEqual([ids.first, ids.second]);
-    await expect(
-      page.frameLocator("#dlw").locator(".object-tree-item"),
-    ).toContainText(["First", "Second"]);
+    const iframe = page.frameLocator("#dlw");
+    const selectedRows = iframe.locator(".object-tree-item.selected");
+    await expect(selectedRows).toHaveCount(2);
+    await expect(selectedRows).toContainText(["First", "Second"]);
     const error = await page.evaluate(async () => {
       try {
         // @ts-expect-error injected by the demo page
@@ -197,6 +198,16 @@ test.describe("Remote control via postMessage", () => {
     });
     expect(error).toContain("Objects not found");
     await expect.poll(panel).toBe("signal");
+    await expect(selectedRows).toHaveCount(2);
+    await expect(selectedRows).toContainText(["First", "Second"]);
+    await page.evaluate(async () => {
+      // @ts-expect-error injected by the demo page
+      await window.__client.setCurrentPanel("image");
+    });
+    await expect(iframe.getByRole("tab", { name: "Images" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.evaluate(async () => {
       // @ts-expect-error injected by the demo page
       await window.__client.setCurrentPanel("macro");

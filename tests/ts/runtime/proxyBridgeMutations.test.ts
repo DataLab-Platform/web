@@ -106,6 +106,25 @@ describe("macro bridge mutations", () => {
     expect(onModelChanged).toHaveBeenCalledWith("signal");
   });
 
+  it("reports unavailable selection and panel UI callbacks", async () => {
+    const runtime = makeRuntime();
+    runtime.runPython.mockResolvedValue(["group-oid"]);
+    const bridge = buildProxyBridge(runtime as unknown as RuntimeApi, {});
+
+    await expect(
+      bridge.select_objects({ oids: ["oid"], panel: "signal" }),
+    ).rejects.toThrow("The DataLab selection UI is not ready.");
+    await expect(
+      bridge.select_groups({ selection: ["group"], panel: "signal" }),
+    ).rejects.toThrow("The DataLab selection UI is not ready.");
+    await expect(bridge.set_current_panel({ panel: "image" })).rejects.toThrow(
+      "The DataLab panel UI is not ready.",
+    );
+    await expect(
+      bridge.add_object({ pickled_b64: "AAA", kind: "signal" }),
+    ).resolves.toBe("new-oid");
+  });
+
   it("drains accepted bridge calls and rejects new ones while resetting", async () => {
     const runtime = makeRuntime();
     let finish!: () => void;

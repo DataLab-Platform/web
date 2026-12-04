@@ -8,17 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
-- **Comparing images:** grid previews now scale up or down to fit their cells without cropping or stretching the original raster. Two landscape images stack vertically in a narrow plot panel and sit side by side when there is more room horizontally. The Spatial view keeps its calibrated axes.
+- **Workspace order:** reopening an HDF5 workspace now preserves the order of its groups and objects (fixes [Issue #141](https://github.com/DataLab-Platform/web/issues/141)).
+- **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.
 
-- Saving and reopening an HDF5 workspace now preserves group and object order.
-
+- **Embedded JavaScript SDK:** `selectObjects()` and `setCurrentPanel()` could resolve without changing the UI when their callbacks were not wired. The iframe bridge now wires these actions and reports an error if the UI is unavailable (fixes [Issue #143](https://github.com/DataLab-Platform/web/issues/143)).
 - **DataLab logo:** on systems without the Century Gothic font, such as a fresh Windows 11 installation without Microsoft Office, the logo of the welcome screen and of the About dialog was displayed with another font. It now looks the same on every system (fixes [Issue #137](https://github.com/DataLab-Platform/web/issues/137)).
 
 - **Camera characterization:** the bundled plugin is now 0.3.0. Camera results display LSB; photon transfer distinguishes measured saturation from a lower bound, and the dark ramp shows which pixels contribute to the summary. Recipe versions are unchanged.
 
 ### Added
 
-- Embedded hosts can open data files, save workspaces and run built-in scientific tools against the current selection.
+- **Embedded JavaScript SDK 1.1:** hosts can open data files, save workspaces, run built-in scientific tools on the selection, observe workspace changes and synchronize the theme (closes [Issue #144](https://github.com/DataLab-Platform/web/issues/144)).
 - **New workspace:** **File → New workspace** starts a clean, untitled workspace without reloading DataLab-Web. Unsaved changes and running Python code are confirmed before they are discarded or stopped; saved files and recent macros and notebooks are kept (closes [Issue #102](https://github.com/DataLab-Platform/web/issues/102)).
 - **X-ray Radiography & NDT application:** DataLab-Web bundles the X-ray Radiography & NDT plugin: radiographic display, magnifications of several object planes, detector corrections, physical quantities, enhancement filters, image quality (SNR, CNR, duplex IQI) and NDT measurements (tangential wall thickness, indication detection), with simulated and real-data examples and a radiography simulator.
 - **Plugin analyses:** plugins can register analyses with `register_1_to_0`, as in DataLab Desktop: the menu lists them at their menu path (in the **Analysis** menu without one), and their result tables are attached to the object.

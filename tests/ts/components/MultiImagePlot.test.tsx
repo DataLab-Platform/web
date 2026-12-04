@@ -79,7 +79,9 @@ describe("MultiImagePlot", () => {
     );
     const grid = container.querySelector<HTMLElement>(".multi-image-grid")!;
     const columnsAt = (width: number, height: number) => {
-      act(() => resize([{ contentRect: { width, height } }]));
+      if (resize) {
+        act(() => resize([{ contentRect: { width, height } }]));
+      }
       return grid.style.gridTemplateColumns;
     };
     expect(columnsAt(800, 800)).toMatch(/^repeat\(1,/);

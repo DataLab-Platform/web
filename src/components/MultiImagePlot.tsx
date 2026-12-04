@@ -3,7 +3,7 @@
  * is selected on the image panel.
  *
  * Mirrors PlotPy's behaviour in DataLab desktop: instead of forcing a
- * single-image viewer, the user sees every selected image in a grid
+ * single-image viewer, the user sees every selected image side-by-side
  * (one canvas thumbnail per cell) along with the image title.  Each
  * cell honours its own colormap / invert / LUT.
  *
@@ -25,12 +25,6 @@ import { memo, useEffect, useRef, useState } from "react";
 import { paintImageData } from "../utils/colormap";
 import { axisToPhysical } from "../utils/pixelCenters";
 import type { ImageData } from "../runtime/runtime";
-
-/** Maximum number of images rendered in the grid.  Each image's pixels
- *  are JSON-serialised across the Pyodide bridge, so the cap is mostly
- *  there to keep the payload below a few MB on typical scientific
- *  images. */
-export const MULTI_IMAGE_LIMIT = 6;
 
 /** Largest image dimension (in pixels) requested from the runtime when
  *  building the grid.  Cells render at a few hundred CSS pixels so
@@ -71,26 +65,7 @@ function gridColumns(images: ImageData[], width: number, height: number) {
 
 export function MultiImagePlot({ images, totalSelected }: Props) {
   const gridRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
   const empty = images.length === 0;
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize({ width, height });
-    });
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [empty]);
-  if (empty) {
-    return (
-      <div className="multi-image-empty">
-        Select at least one image in the tree to display it here.
-      </div>
-    );
-  }
-  const omitted = Math.max(0, totalSelected - images.length);
   // Defensive dedupe: cells are keyed by object id, so any duplicate id
   // in the incoming list would trigger React "duplicate key" warnings and
   // a reconciliation loop. The selection state is deduped upstream
@@ -102,6 +77,24 @@ export function MultiImagePlot({ images, totalSelected }: Props) {
       : images.filter(
           (img, i) => images.findIndex((o) => o.id === img.id) === i,
         );
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || empty || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      grid.style.gridTemplateColumns = `repeat(${gridColumns(uniqueImages, width, height)}, minmax(0, 1fr))`;
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [empty, uniqueImages]);
+  if (empty) {
+    return (
+      <div className="multi-image-empty">
+        Select at least one image in the tree to display it here.
+      </div>
+    );
+  }
+  const omitted = Math.max(0, totalSelected - images.length);
   return (
     <div className="multi-image-area">
       {omitted > 0 && (
@@ -110,13 +103,7 @@ export function MultiImagePlot({ images, totalSelected }: Props) {
           single image in the tree for full viewer tools.
         </div>
       )}
-      <div
-        ref={gridRef}
-        className="multi-image-grid"
-        style={{
-          gridTemplateColumns: `repeat(${gridColumns(uniqueImages, size.width, size.height)}, minmax(0, 1fr))`,
-        }}
-      >
+      <div ref={gridRef} className="multi-image-grid">
         {uniqueImages.map((img) => (
           <MiniImage key={img.id} image={img} />
         ))}

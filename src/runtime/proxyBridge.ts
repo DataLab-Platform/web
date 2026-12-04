@@ -30,13 +30,19 @@ export function buildProxyBridge(
   s: RuntimeApi,
   ext: BridgeExternalCallbacks,
 ): Record<string, BridgeMethod> {
+  const selectObjects = async (ids: string[], panel: string | null) => {
+    if (!ext.selectObjects)
+      throw new Error("The DataLab selection UI is not ready.");
+    await ext.selectObjects(ids, panel);
+  };
   const selectAfterMutation = async (
     ids: string[],
     panel: string,
     createdIds: string[],
   ) => {
+    if (!ext.selectObjects) return;
     try {
-      await ext.selectObjects?.(ids, panel);
+      await ext.selectObjects(ids, panel);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
@@ -174,7 +180,7 @@ export function buildProxyBridge(
       const oids = (await s.runPython(
         `resolve_group_oids(${JSON.stringify(panel)}, ${sel})`,
       )) as string[];
-      await ext.selectObjects?.(oids, panel);
+      await selectObjects(oids, panel);
       return oids;
     },
     get_group_titles_with_object_info: async (p: unknown) => {
@@ -237,12 +243,14 @@ export function buildProxyBridge(
     get_current_panel: async () => ext.getCurrentPanel?.() ?? "signal",
     set_current_panel: async (p: unknown) => {
       const panel = (p as { panel: string }).panel;
-      await ext.setCurrentPanel?.(panel);
+      if (!ext.setCurrentPanel)
+        throw new Error("The DataLab panel UI is not ready.");
+      await ext.setCurrentPanel(panel);
       return null;
     },
     select_objects: async (p: unknown) => {
       const a = p as { oids: string[]; panel: string | null };
-      await ext.selectObjects?.(a.oids, a.panel);
+      await selectObjects(a.oids, a.panel);
       return null;
     },
     /** Return the id list currently selected on the active panel.

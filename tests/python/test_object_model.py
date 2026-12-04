@@ -101,6 +101,9 @@ def test_workspace_open_orders_numbered_members_numerically(fresh_bootstrap):
     with h5py.File(buffer, "r+") as h5:
         [group] = list(h5["DataLab_Ima"])
         members = h5["DataLab_Ima"][group]
+        for index, title in enumerate(("A", "B", "C"), start=1):
+            old_name = next(name for name in members if name.endswith(f": {title}"))
+            members.move(old_name, f"i{index:03d}: {title}")
         members.move("i002: B", "i999: B")
         members.move("i003: C", "i1000: C")
 
