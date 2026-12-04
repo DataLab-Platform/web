@@ -16,7 +16,11 @@ import { useBeforeUnloadGuard } from "./runtime/useBeforeUnloadGuard";
 import { useDocumentTitle } from "./runtime/useDocumentTitle";
 import { REMOTE_MODEL_CHANGED_EVENT } from "./runtime/remoteBridge";
 import { workspaceBridgeGate } from "./runtime/workspaceBridgeGate";
-import { registerSelectionSource } from "./runtime/selectionState";
+import {
+  registerPanelAction,
+  registerSelectionAction,
+  registerSelectionSource,
+} from "./runtime/selectionState";
 import type {
   FeatureDescriptor,
   H5BrowserFile,
@@ -1384,6 +1388,44 @@ export default function App() {
     return () => registerSelectionSource(null);
   }, [selectedIds, currentId, centralView, treeKind]);
 
+  const remoteSelectionRevision = useRef(0);
+  useEffect(() => {
+    if (!runtime) return;
+    registerSelectionAction(async (ids, panel) => {
+      const kind = panel ?? treeKind;
+      const epoch = workspaceEpoch.current;
+      const revision = ++remoteSelectionRevision.current;
+      const targetTree = await runtime.getPanelTree(kind);
+      if (
+        workspaceEpoch.current !== epoch ||
+        treeKindRef.current !== treeKind ||
+        remoteSelectionRevision.current !== revision
+      ) {
+        throw new Error(
+          "The DataLab selection changed while the request was pending.",
+        );
+      }
+      const availableIds = new Set(
+        targetTree.groups.flatMap((group) =>
+          group.objects.map((obj) => obj.id),
+        ),
+      );
+      const missing = ids.filter((id) => !availableIds.has(id));
+      if (missing.length) {
+        throw new Error(
+          `Objects not found in ${kind} panel: ${missing.join(", ")}`,
+        );
+      }
+      setTreeKind(kind);
+      setCentralView("plot");
+      setTree(targetTree);
+      setSelectedIds(ids);
+      setCurrentId(ids[0] ?? null);
+      setSelectedGroupIds([]);
+    });
+    return () => registerSelectionAction(null);
+  }, [runtime, treeKind, setSelectedIds]);
+
   const handleTreeKindChange = useCallback(
     (kind: PanelKind) => {
       if (kind === treeKind) return;
@@ -1426,6 +1468,24 @@ export default function App() {
       setMacroFloating,
     ],
   );
+
+  useEffect(() => {
+    if (!runtime) return;
+    registerPanelAction(async (panel) => {
+      if (panel === "signal" || panel === "image") {
+        if (panel === treeKind) {
+          handleCentralViewChange("plot");
+        } else {
+          await refreshPanelKind(panel);
+        }
+      } else if (panel === "macro" || panel === "notebook") {
+        handleCentralViewChange(panel);
+      } else {
+        throw new Error(`Unknown DataLab panel: ${panel}`);
+      }
+    });
+    return () => registerPanelAction(null);
+  }, [runtime, treeKind, refreshPanelKind, handleCentralViewChange]);
 
   // Keep ``inactiveTree`` in sync with the panel the user *isn't*
   // looking at, so :class:`TitleWithLinks` can resolve cross-panel

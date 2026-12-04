@@ -85,6 +85,60 @@ test.describe("Remote control via postMessage", () => {
     expect(afterDelete).toBe(calcOutcome.count - 1);
   });
 
+  test("SDK selection updates the visible object tree and active panel", async ({
+    page,
+  }) => {
+    await page.goto("/remote-host-example.html");
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-remote-ready",
+      "1",
+      { timeout: 180_000 },
+    );
+
+    const ids = await page.evaluate(async () => {
+      // @ts-expect-error injected by the demo page
+      const first = await window.__client.addSignal("First", [0, 1], [1, 2]);
+      // @ts-expect-error injected by the demo page
+      const second = await window.__client.addSignal("Second", [0, 1], [2, 3]);
+      return [first, second];
+    });
+    const iframe = page.frameLocator("#dlw");
+    await expect(iframe.locator(".object-tree-item")).toContainText(
+      ["First", "Second"],
+      { timeout: 5_000 },
+    );
+
+    await page.evaluate(async (oids) => {
+      // @ts-expect-error injected by the demo page
+      await window.__client.selectObjects(oids, "signal");
+    }, ids);
+
+    const selected = iframe.locator(".object-tree-item.selected");
+    await expect(selected).toHaveCount(2);
+    await expect(selected).toContainText(["First", "Second"]);
+
+    const missingObjectError = await page.evaluate(async () => {
+      try {
+        // @ts-expect-error injected by the demo page
+        await window.__client.selectObjects(["missing"], "signal");
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    });
+    expect(missingObjectError).toContain("Objects not found in signal panel");
+    await expect(selected).toHaveCount(2);
+
+    await page.evaluate(async () => {
+      // @ts-expect-error injected by the demo page
+      await window.__client.setCurrentPanel("image");
+    });
+    await expect(iframe.getByRole("tab", { name: "Images" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   test("the iframe ignores messages from a non-whitelisted origin", async ({
     page,
   }) => {

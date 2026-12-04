@@ -4,7 +4,12 @@ import type { RuntimeApi } from "./runtime";
 import { createWorkerRuntime } from "./WorkerRuntimeProxy";
 import { getRuntimeMode } from "./runtimeMode";
 import { activateRemoteBridge, type RemoteBridgeHandle } from "./remoteBridge";
-import { getCurrentPanel, getSelection } from "./selectionState";
+import {
+  getCurrentPanel,
+  getSelection,
+  selectObjects,
+  setCurrentPanel,
+} from "./selectionState";
 import { t } from "../i18n/translate";
 
 interface RuntimeContextValue {
@@ -54,6 +59,13 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
             version: import.meta.env.VITE_APP_VERSION,
             getSelection,
             getCurrentPanel,
+            selectObjects: async (ids, panel) => {
+              if (panel !== null && panel !== "signal" && panel !== "image") {
+                throw new Error(`Unknown DataLab panel: ${panel}`);
+              }
+              await selectObjects(ids, panel);
+            },
+            setCurrentPanel,
           });
           if (remoteBridgeHandle && import.meta.env.DEV) {
             console.info(

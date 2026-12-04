@@ -34,8 +34,8 @@ export interface RemoteBridgeOptions {
    *  for a headless embedding. */
   getSelection?: () => string[];
   getCurrentPanel?: () => string;
-  setCurrentPanel?: (panel: string) => void;
-  selectObjects?: (ids: string[], panel: string | null) => void;
+  setCurrentPanel?: (panel: string) => void | Promise<void>;
+  selectObjects?: (ids: string[], panel: string | null) => void | Promise<void>;
   /** Called whenever a remote RPC mutates the in-memory object model.
    *  Wired by ``RuntimeContext`` to dispatch a ``CustomEvent`` so
    *  ``App.tsx`` can refresh the panel tree without RuntimeContext
