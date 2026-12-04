@@ -35,6 +35,22 @@ export function buildProxyBridge(
       throw new Error("The DataLab selection UI is not ready.");
     await ext.selectObjects(ids, panel);
   };
+  const selectAfterMutation = async (
+    ids: string[],
+    panel: string,
+    createdIds: string[],
+  ) => {
+    if (!ext.selectObjects) return;
+    try {
+      await ext.selectObjects(ids, panel);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `The mutation succeeded (${createdIds.join(", ")}), but selection failed: ${message}`,
+        { cause: error },
+      );
+    }
+  };
   const methods: Record<string, BridgeMethod> = {
     add_signal: async (p: unknown) => {
       const a = p as {
@@ -60,7 +76,7 @@ export function buildProxyBridge(
         dtype: a.dtype,
       });
       ext.onModelChanged?.("signal");
-      ext.selectObjects?.([oid], "signal");
+      await selectAfterMutation([oid], "signal", [oid]);
       return oid;
     },
     add_image: async (p: unknown) => {
@@ -93,7 +109,7 @@ export function buildProxyBridge(
         dtype: a.dtype,
       });
       ext.onModelChanged?.("image");
-      ext.selectObjects?.([oid], "image");
+      await selectAfterMutation([oid], "image", [oid]);
       return oid;
     },
     list_signals: async () => s.listSignals(),
@@ -121,7 +137,7 @@ export function buildProxyBridge(
       );
       ext.onModelChanged?.(a.kind);
       if (a.set_current !== false) {
-        ext.selectObjects?.([oid], a.kind);
+        await selectAfterMutation([oid], a.kind, [oid]);
       }
       return oid;
     },
@@ -143,7 +159,7 @@ export function buildProxyBridge(
       const gid = await s.createGroup(panel, a.title);
       ext.onModelChanged?.(panel);
       if (a.select) {
-        ext.selectObjects?.([], panel);
+        await selectAfterMutation([], panel, [gid]);
       }
       return gid;
     },
@@ -215,11 +231,9 @@ export function buildProxyBridge(
       // ``1_to_n`` patterns the last result is the one selected.
       if (ids.length > 0) {
         const lastId = ids[ids.length - 1];
-        const kind = (await s.runPython(
-          `_MODEL.kind_of(${JSON.stringify(lastId)})`,
-        )) as string;
+        const { kind } = await s.getObject(lastId);
         ext.onModelChanged?.(kind);
-        ext.selectObjects?.([lastId], kind);
+        await selectAfterMutation([lastId], kind, ids);
       } else {
         ext.onModelChanged?.(null);
       }

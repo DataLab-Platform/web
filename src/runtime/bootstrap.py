@@ -4891,7 +4891,10 @@ def commit_text_import(
 
 def list_features() -> list[dict[str, Any]]:
     """Return the full feature catalogue (signals + images + plugins)."""
-    return _proc.serialize_catalog(_full_catalog_with_plugins())
+    features = _proc.serialize_catalog(_full_catalog_with_plugins())
+    for feature in features:
+        feature["builtin"] = feature["id"] in _CATALOG
+    return features
 
 
 def get_feature_schema(
@@ -6484,6 +6487,7 @@ def _list_analysis_for_kind(kind: str) -> list[dict[str, Any]]:
             "has_params": e["paramclass"] is not None,
             "submenu": e.get("submenu"),
             "menu_path": e.get("menu_path"),
+            "builtin": e["id"] in _ANALYSIS_CATALOG[kind],
         }
         for e in catalog.values()
     ]
