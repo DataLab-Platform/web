@@ -14,8 +14,8 @@ import { workspaceBridgeGate } from "./workspaceBridgeGate";
 export interface BridgeExternalCallbacks {
   getSelection?: () => string[];
   getCurrentPanel?: () => string;
-  setCurrentPanel?: (panel: string) => void;
-  selectObjects?: (ids: string[], panel: string | null) => void;
+  setCurrentPanel?: (panel: string) => void | Promise<void>;
+  selectObjects?: (ids: string[], panel: string | null) => void | Promise<void>;
   onModelChanged?: (panel: string | null) => void;
   callMethod?: (
     name: string,
@@ -30,6 +30,11 @@ export function buildProxyBridge(
   s: RuntimeApi,
   ext: BridgeExternalCallbacks,
 ): Record<string, BridgeMethod> {
+  const selectObjects = async (ids: string[], panel: string | null) => {
+    if (!ext.selectObjects)
+      throw new Error("The DataLab selection UI is not ready.");
+    await ext.selectObjects(ids, panel);
+  };
   const methods: Record<string, BridgeMethod> = {
     add_signal: async (p: unknown) => {
       const a = p as {
@@ -159,7 +164,7 @@ export function buildProxyBridge(
       const oids = (await s.runPython(
         `resolve_group_oids(${JSON.stringify(panel)}, ${sel})`,
       )) as string[];
-      ext.selectObjects?.(oids, panel);
+      await selectObjects(oids, panel);
       return oids;
     },
     get_group_titles_with_object_info: async (p: unknown) => {
@@ -224,12 +229,14 @@ export function buildProxyBridge(
     get_current_panel: async () => ext.getCurrentPanel?.() ?? "signal",
     set_current_panel: async (p: unknown) => {
       const panel = (p as { panel: string }).panel;
-      ext.setCurrentPanel?.(panel);
+      if (!ext.setCurrentPanel)
+        throw new Error("The DataLab panel UI is not ready.");
+      await ext.setCurrentPanel(panel);
       return null;
     },
     select_objects: async (p: unknown) => {
       const a = p as { oids: string[]; panel: string | null };
-      ext.selectObjects?.(a.oids, a.panel);
+      await selectObjects(a.oids, a.panel);
       return null;
     },
     /** Return the id list currently selected on the active panel.
