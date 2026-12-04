@@ -71,7 +71,6 @@ import {
   CentralViewSwitcher,
   type CentralView,
 } from "./components/CentralViewSwitcher";
-import { MultiImagePlot, MULTI_IMAGE_LIMIT } from "./components/MultiImagePlot";
 import {
   bundleSignalResults,
   normalizeSignalLayoutMode,
@@ -83,6 +82,7 @@ import {
   LazyH5BrowserDialog as H5BrowserDialog,
   LazyImagePlot as ImagePlot,
   LazyInteractiveFitDialog as InteractiveFitDialog,
+  LazyMultiImagePlot,
   LazyMultiImageSpatialPlot as MultiImageSpatialPlot,
   LazyProfileDefinitionDialog as ProfileDefinitionDialog,
   LazyRoiGridDialog as RoiGridDialog,
@@ -386,6 +386,7 @@ const SIGNAL_LAYOUT_MODE_KEY = "datalab-web.signal-layout-mode";
 // Multi-image view mode: ``false`` = read-only CSS grid (default),
 // ``true`` = spatial overlay honouring each image's x0/y0/dx/dy.
 const MULTI_IMAGE_SPATIAL_KEY = "datalab-web.multi-image-spatial";
+const MULTI_IMAGE_LIMIT = 6;
 
 function collectSupportedH5NodeIds(
   node: H5BrowserNode,
@@ -5372,10 +5373,12 @@ export default function App() {
                       />
                     </Suspense>
                   ) : (
-                    <MultiImagePlot
-                      images={[imageData, ...extraImages]}
-                      totalSelected={selectedIds.length}
-                    />
+                    <Suspense fallback={null}>
+                      <LazyMultiImagePlot
+                        images={[imageData, ...extraImages]}
+                        totalSelected={selectedIds.length}
+                      />
+                    </Suspense>
                   )}
                 </div>
               )}

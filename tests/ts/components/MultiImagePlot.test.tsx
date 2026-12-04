@@ -12,7 +12,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { act, render, cleanup } from "@testing-library/react";
 
 import { MultiImagePlot } from "../../../src/components/MultiImagePlot";
 import type { ImageData } from "../../../src/runtime/runtime";
@@ -46,9 +46,49 @@ function makeImage(id: string, title: string): ImageData {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("MultiImagePlot", () => {
+  it("stacks landscape rasters and rearranges them when the panel widens", () => {
+    let resize!: (
+      entries: { contentRect: { width: number; height: number } }[],
+    ) => void;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: typeof resize) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // The grid displays the raster; unequal pixel spacings belong to the spatial view.
+    const images = ["A", "B"].map((id) => ({
+      ...makeImage(id, id),
+      width: 3,
+      data: [
+        [0, 1, 2],
+        [3, 4, 5],
+      ],
+      dy: 2,
+    }));
+    const { container } = render(
+      <MultiImagePlot images={images} totalSelected={2} />,
+    );
+    const grid = container.querySelector<HTMLElement>(".multi-image-grid")!;
+    const columnsAt = (width: number, height: number) => {
+      if (resize) {
+        act(() => resize([{ contentRect: { width, height } }]));
+      }
+      return grid.style.gridTemplateColumns;
+    };
+    expect(columnsAt(800, 800)).toMatch(/^repeat\(1,/);
+    expect(columnsAt(1400, 500)).toMatch(/^repeat\(2,/);
+    expect(grid.querySelectorAll("canvas")).toHaveLength(2);
+  });
+
   it("renders one cell per image when all ids are unique", () => {
     const images = [
       makeImage("aaaaaaaa", "A"),

@@ -3,6 +3,7 @@ import { preloadPlotly } from "../utils/plotlyLoader";
 
 const loadSignalPlot = () => import("./SignalPlot");
 const loadImagePlot = () => import("./ImagePlot");
+const loadMultiImagePlot = () => import("./MultiImagePlot");
 const loadMultiImageSpatialPlot = () => import("./MultiImageSpatialPlot");
 
 export const LazySignalPlot = lazy(() =>
@@ -14,6 +15,11 @@ export const LazyImagePlot = lazy(() =>
 export const LazyMultiImageSpatialPlot = lazy(() =>
   loadMultiImageSpatialPlot().then((module) => ({
     default: module.MultiImageSpatialPlot,
+  })),
+);
+export const LazyMultiImagePlot = lazy(() =>
+  loadMultiImagePlot().then((module) => ({
+    default: module.MultiImagePlot,
   })),
 );
 export const LazyProfileDefinitionDialog = lazy(() =>

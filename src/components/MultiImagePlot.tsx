@@ -26,12 +26,6 @@ import { paintImageData } from "../utils/colormap";
 import { axisToPhysical } from "../utils/pixelCenters";
 import type { ImageData } from "../runtime/runtime";
 
-/** Maximum number of images rendered in the grid.  Each image's pixels
- *  are JSON-serialised across the Pyodide bridge, so the cap is mostly
- *  there to keep the payload below a few MB on typical scientific
- *  images. */
-export const MULTI_IMAGE_LIMIT = 6;
-
 /** Largest image dimension (in pixels) requested from the runtime when
  *  building the grid.  Cells render at a few hundred CSS pixels so
  *  pushing more than this just wastes bridge bandwidth and canvas
@@ -49,15 +43,29 @@ interface Props {
   totalSelected: number;
 }
 
-export function MultiImagePlot({ images, totalSelected }: Props) {
-  if (images.length === 0) {
-    return (
-      <div className="multi-image-empty">
-        Select at least one image in the tree to display it here.
-      </div>
+/** Choose the grid that gives the fitted images the greatest total area. */
+function gridColumns(images: ImageData[], width: number, height: number) {
+  const ratios = images.map((image) => image.width / image.height);
+  let best = 1;
+  let bestArea = 0;
+  for (let columns = 1; columns <= images.length; columns++) {
+    const w = width / columns;
+    const h = height / Math.ceil(images.length / columns);
+    const area = ratios.reduce(
+      (sum, ratio) => sum + ratio * Math.min(h, w / ratio) ** 2,
+      0,
     );
+    if (area > bestArea) {
+      bestArea = area;
+      best = columns;
+    }
   }
-  const omitted = Math.max(0, totalSelected - images.length);
+  return best;
+}
+
+export function MultiImagePlot({ images, totalSelected }: Props) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const empty = images.length === 0;
   // Defensive dedupe: cells are keyed by object id, so any duplicate id
   // in the incoming list would trigger React "duplicate key" warnings and
   // a reconciliation loop. The selection state is deduped upstream
@@ -69,6 +77,24 @@ export function MultiImagePlot({ images, totalSelected }: Props) {
       : images.filter(
           (img, i) => images.findIndex((o) => o.id === img.id) === i,
         );
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || empty || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      grid.style.gridTemplateColumns = `repeat(${gridColumns(uniqueImages, width, height)}, minmax(0, 1fr))`;
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [empty, uniqueImages]);
+  if (empty) {
+    return (
+      <div className="multi-image-empty">
+        Select at least one image in the tree to display it here.
+      </div>
+    );
+  }
+  const omitted = Math.max(0, totalSelected - images.length);
   return (
     <div className="multi-image-area">
       {omitted > 0 && (
@@ -77,7 +103,7 @@ export function MultiImagePlot({ images, totalSelected }: Props) {
           single image in the tree for full viewer tools.
         </div>
       )}
-      <div className="multi-image-grid">
+      <div ref={gridRef} className="multi-image-grid">
         {uniqueImages.map((img) => (
           <MiniImage key={img.id} image={img} />
         ))}
@@ -175,19 +201,18 @@ function MiniImageImpl({ image }: { image: ImageData }) {
     setHover({ x, y, z });
   };
 
-  const aspectRatio = (image.height * image.dy) / (image.width * image.dx);
   return (
     <div className="multi-image-cell">
       <div className="multi-image-title" title={image.title}>
         {image.title || image.id}
       </div>
-      <div
-        className="multi-image-canvas-wrap"
-        style={{ aspectRatio: `${1 / aspectRatio}` }}
-      >
+      <div className="multi-image-canvas-wrap">
         <canvas
           ref={canvasRef}
           className="multi-image-canvas"
+          style={{
+            width: `min(100cqw, ${(100 * image.width) / image.height}cqh)`,
+          }}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHover(null)}
         />
