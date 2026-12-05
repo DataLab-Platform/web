@@ -10,7 +10,11 @@ import {
 } from "react";
 import Plot from "react-plotly.js";
 import { registerActivePlot } from "../aiassistant/plotCapture";
-import { usePlotlyTheme } from "../utils/plotlyTheme";
+import {
+  COMPACT_PLOT_CONFIG,
+  COMPACT_PLOT_TITLE,
+  usePlotlyTheme,
+} from "../utils/plotlyTheme";
 import { hexToRgba, roiLineColor } from "../runtime/plotStyles";
 import {
   buildRoiOverlays,
@@ -21,6 +25,7 @@ import {
 } from "./imageRoi";
 import { buildResultAnnotationBox } from "./resultBox";
 import { useTheme } from "../utils/theme";
+import { useIsCompact } from "../utils/layout";
 import { t } from "../i18n/translate";
 import {
   COLORMAP_CATEGORIES,
@@ -249,6 +254,9 @@ export function ImagePlot({
   useEffect(() => {
     if (roiEditMode && tool !== null) setTool(null);
   }, [roiEditMode, tool]);
+  // Compact layout (touch screens), except while drawing regions (ROI
+  // editing, statistics tool): see ``COMPACT_PLOT_CONFIG``.
+  const touchLayout = useIsCompact() && !roiEditMode && tool !== "stats";
 
   // Reset transient tool state when the underlying image changes.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -800,18 +808,22 @@ export function ImagePlot({
     const yRange = displayRange.y;
     return {
       ...plotlyTheme,
-      title: { text: data.title || "" },
+      title: touchLayout
+        ? { ...COMPACT_PLOT_TITLE, text: data.title || "" }
+        : { text: data.title || "" },
       autosize: true,
       uirevision: data.id,
-      margin: {
-        l: 60,
-        // Reserve extra room on the right so the legend can sit past
-        // the colorbar without overlapping it (only needed when there
-        // are analysis results to label).
-        r: resultTraces.length > 0 ? 140 : 30,
-        t: 40,
-        b: 50,
-      },
+      margin: touchLayout
+        ? { l: 45, r: resultTraces.length > 0 ? 140 : 12, t: 40, b: 40 }
+        : {
+            l: 60,
+            // Reserve extra room on the right so the legend can sit past
+            // the colorbar without overlapping it (only needed when there
+            // are analysis results to label).
+            r: resultTraces.length > 0 ? 140 : 30,
+            t: 40,
+            b: 50,
+          },
       images: layoutImages,
       xaxis: {
         ...plotlyTheme.xaxis,
@@ -910,6 +922,7 @@ export function ImagePlot({
     roi.length,
     tool,
     drawGeometry,
+    touchLayout,
   ]);
 
   const plotConfig = useMemo(
@@ -926,13 +939,17 @@ export function ImagePlot({
       edits: {
         shapePosition: tool === "stats",
       },
-      modeBarButtonsToAdd: roiEditMode
-        ? ["drawrect", "drawcircle", "drawclosedpath", "eraseshape"]
-        : tool === "stats"
-          ? ["drawrect", "eraseshape"]
-          : [],
+      ...(touchLayout
+        ? COMPACT_PLOT_CONFIG
+        : {
+            modeBarButtonsToAdd: roiEditMode
+              ? ["drawrect", "drawcircle", "drawclosedpath", "eraseshape"]
+              : tool === "stats"
+                ? ["drawrect", "eraseshape"]
+                : [],
+          }),
     }),
-    [roiEditMode, tool],
+    [roiEditMode, tool, touchLayout],
   );
 
   const handleHover = useCallback(

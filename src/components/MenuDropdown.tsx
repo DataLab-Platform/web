@@ -5,6 +5,9 @@ interface MenuDropdownProps {
   nodes: MenuNode[];
   state: ActionState;
   onClose: () => void;
+  /** Open submenus when the mouse hovers them (default). The menus of the
+   *  compact layout unfold as an accordion, on click or tap only. */
+  openOnHover?: boolean;
 }
 
 /**
@@ -20,7 +23,12 @@ interface MenuDropdownProps {
  * therefore only honoured for a mouse, so that a tap opens a submenu (and
  * a second tap closes it) instead of opening and closing it at once.
  */
-export function MenuDropdown({ nodes, state, onClose }: MenuDropdownProps) {
+export function MenuDropdown({
+  nodes,
+  state,
+  onClose,
+  openOnHover = true,
+}: MenuDropdownProps) {
   const [openChild, setOpenChild] = useState<string | null>(null);
   const lastPointerType = useRef<string | null>(null);
   return (
@@ -52,10 +60,12 @@ export function MenuDropdown({ nodes, state, onClose }: MenuDropdownProps) {
                 aria-haspopup="true"
                 aria-expanded={isOpen}
                 onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") setOpenChild(node.path);
+                  if (openOnHover && event.pointerType === "mouse") {
+                    setOpenChild(node.path);
+                  }
                 }}
                 onPointerLeave={(event) => {
-                  if (event.pointerType !== "mouse") return;
+                  if (!openOnHover || event.pointerType !== "mouse") return;
                   setOpenChild((c) => (c === node.path ? null : c));
                 }}
                 onPointerDown={(event) => {
@@ -65,7 +75,8 @@ export function MenuDropdown({ nodes, state, onClose }: MenuDropdownProps) {
                   // The submenu is nested in its parent item: a click must
                   // not reach the parent, which would close the whole menu.
                   event.stopPropagation();
-                  const byMouse = lastPointerType.current === "mouse";
+                  const byMouse =
+                    openOnHover && lastPointerType.current === "mouse";
                   lastPointerType.current = null;
                   // A mouse already opened it by hovering: keep it open.
                   setOpenChild((c) =>
@@ -85,6 +96,7 @@ export function MenuDropdown({ nodes, state, onClose }: MenuDropdownProps) {
                     nodes={node.children}
                     state={state}
                     onClose={onClose}
+                    openOnHover={openOnHover}
                   />
                 )}
               </li>
