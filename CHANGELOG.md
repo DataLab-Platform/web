@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- **Menus — submenus:** clicking or tapping a submenu entry, such as **Processing → Fourier analysis**, closed the whole menu, so that touch screens could not reach the actions of a submenu; tapping another menu while a menu was open also closed it. A tap or a click now opens the submenu, and a second tap closes it (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Workspace order:** reopening an HDF5 workspace now preserves the order of its groups and objects (fixes [Issue #141](https://github.com/DataLab-Platform/web/issues/141)).
 - **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.
 

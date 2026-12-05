@@ -70,4 +70,21 @@ describe("MenuBar", () => {
     fireEvent.click(action);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it("keeps the menu open when a submenu entry is clicked", () => {
+    const run = vi.fn();
+    renderMenu({
+      id: "processing.fft",
+      label: "FFT",
+      menuPath: "Processing/Fourier analysis/FFT",
+      enabled: () => true,
+      run,
+    });
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Processing" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Fourier analysis/ }));
+    // The click used to reach the "Processing" item, which closed the menu.
+    fireEvent.click(screen.getByRole("menuitem", { name: "FFT" }));
+    expect(run).toHaveBeenCalledOnce();
+  });
 });
