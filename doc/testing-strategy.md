@@ -43,6 +43,11 @@ npm run test:e2e
 # baselines plus the OPFS transfer/storage probes.
 npx playwright test --project=perf
 
+# Compact layout on emulated phones (opt-in): Pixel 7 (Chromium) and
+# iPhone 13 (WebKit).
+npx playwright install chromium webkit   # one-time
+npm run test:e2e:mobile
+
 # Run a throwaway `_repro_*` probe (the default suite ignores them).
 $env:PW_REPRO=1; npx playwright test --project=repro tests/e2e/_repro_x.spec.ts
 ```
@@ -121,6 +126,22 @@ Results are tracked over time with [`benchmark-action/github-action-benchmark`](
 `provenance_capsule_perf.spec.ts` measures the provenance and capsule paths (captured processing, saving and reopening, consultation, data check, verification, capsule export, inspection and opening, open/close cycles, referenced workspaces, a long ledger and its Local replay list) in a fresh browser context per runtime and storage mode, and writes a report in the format described in DataLab-Capsule's `doc/performance.md`. `DLW_PERF_PROFILE` selects `quick` (default, every mode, small data), `representative` (worker, RAM and disk, 1000-activity ledger), `diagnostic` (main thread, RAM) or `capacity` (worker, close to the 256 MiB capsule limit); the workflow runs `quick`, the other profiles are run on a described computer. The perf workflow prepares DataLab-Capsule as the CI does and requires provenance (`DLW_REQUIRE_PROVENANCE=1`).
 
 The cheap deterministic invariants encoded directly in the specs (data-integrity checksums, spill counts, the heap-decoupling `expect(...)`) still run wherever the `perf` project runs and fail fast on a broken guarantee, independent of the chart thresholds.
+
+## Phones: on-demand compact layout tests
+
+The compact layout of phones and tablets (see [src/utils/layout.tsx](../src/utils/layout.tsx)) is covered by the specs of `tests/e2e/mobile/`, run by two opt-in projects: `mobile-chromium` (emulated Pixel 7) and `mobile-webkit` (emulated iPhone 13: WebKit is the engine of every iPhone browser). Like `perf`, they are registered only when requested (`--project=mobile-…` or `PW_MOBILE`), and the `chromium` project ignores `tests/e2e/mobile/`, so neither the default suite nor its CI shards run them.
+
+```powershell
+npm run test:e2e:mobile                         # both phones
+npx playwright test --project=mobile-webkit     # iPhone only
+```
+
+They run in CI only on demand, through [.github/workflows/mobile.yml](../.github/workflows/mobile.yml):
+
+- manually via **Run workflow** (`workflow_dispatch`);
+- on a pull request labelled `run-mobile`.
+
+Touch gestures (pinch zoom) are simulated with the Chrome DevTools Protocol, so their tests are skipped under WebKit. Emulation checks the layout and the browser engine, not the limits of real phones (memory, actual gestures, on-screen keyboard): validate changes of the compact layout on a real iPhone and a real Android phone as well.
 
 ### Running a `_repro_*` throwaway probe
 
