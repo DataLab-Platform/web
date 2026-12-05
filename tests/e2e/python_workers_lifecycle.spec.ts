@@ -69,6 +69,37 @@ async function openWorkspace(page: Page): Promise<void> {
     .toBe("DataLab-Web — ndt.h5");
 }
 
+/** Number of running workers whose script URL matches ``pattern``. */
+function workerCount(page: Page, pattern: RegExp): number {
+  return page.workers().filter((w) => pattern.test(w.url())).length;
+}
+
+test("macro and notebook Python start when their panel is first shown", async ({
+  page,
+}) => {
+  await disableQuickstartTemplate(page);
+  await page.goto("/");
+  await waitForRuntimeReady(page);
+  // Both panels are mounted (hidden) and restored their content: they used
+  // to start their Python worker at that point.
+  await expect(page.locator(".nb-tab")).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator(".macro-panel")).toHaveCount(1);
+  await page.waitForTimeout(2_000);
+  expect(workerCount(page, /notebookWorker/)).toBe(0);
+  expect(workerCount(page, /macroWorker/)).toBe(0);
+
+  await page.getByRole("tab", { name: "Notebooks" }).click();
+  await expect
+    .poll(() => workerCount(page, /notebookWorker/), { timeout: 30_000 })
+    .toBe(1);
+  expect(workerCount(page, /macroWorker/)).toBe(0);
+
+  await page.getByRole("tab", { name: "Macros" }).click();
+  await expect
+    .poll(() => workerCount(page, /macroWorker/), { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(1);
+});
+
 test("opening workspaces does not pile up Python workers", async ({ page }) => {
   test.setTimeout(1_200_000);
   page.on("dialog", (dialog) => void dialog.accept());

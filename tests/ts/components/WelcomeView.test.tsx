@@ -8,9 +8,11 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { WelcomeView } from "../../../src/components/welcome/WelcomeView";
+import { LayoutModeProvider } from "../../../src/utils/layout";
 
 function renderWelcome(
   overrides: Partial<Parameters<typeof WelcomeView>[0]> = {},
+  compact = false,
 ) {
   const props = {
     appVersion: "test",
@@ -25,7 +27,11 @@ function renderWelcome(
     onOpenAIAssistant: vi.fn(),
     ...overrides,
   };
-  const utils = render(<WelcomeView {...props} />);
+  const utils = render(
+    <LayoutModeProvider mode={compact ? "compact" : "desktop"}>
+      <WelcomeView {...props} />
+    </LayoutModeProvider>,
+  );
   return { ...utils, props };
 }
 
@@ -79,5 +85,16 @@ describe("WelcomeView kind-aware rows", () => {
     fireEvent.click(screen.getByRole("button", { name: /Browse HDF5 file…/ }));
     expect(props.onBrowseHdf5).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("WelcomeView in the compact layout", () => {
+  it("offers neither the guided tour nor the AI Assistant", () => {
+    renderWelcome({}, true);
+    expect(screen.queryByRole("button", { name: /guided tour/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /AI assistant/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Read the user guide/ }),
+    ).toBeInTheDocument();
   });
 });

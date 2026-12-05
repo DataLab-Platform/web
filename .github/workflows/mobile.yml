@@ -1,0 +1,75 @@
+name: mobile
+
+# On-demand end-to-end tests of the compact layout on emulated phones: the
+# ``mobile-chromium`` (Pixel 7) and ``mobile-webkit`` (iPhone 13) Playwright
+# projects of ``tests/e2e/mobile/``. They boot Pyodide in two more browsers,
+# so they are not part of the regular CI (``tests.yml``) and run only:
+#
+#   * manually (``workflow_dispatch``),
+#   * on a pull request carrying the ``run-mobile`` label.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: Phones (Playwright, on demand)
+    # On a pull request, run only when the PR carries the ``run-mobile`` label.
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-mobile')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Prepare configured Sigima and guidata dependencies
+        run: >-
+          python scripts/sigima_dependency.py prepare-pyodide
+          --wheel-dir .wheels
+          --github-env "$GITHUB_ENV"
+
+      - name: Prepare configured DataLab-Capsule dependency
+        run: >-
+          python scripts/capsule_dependency.py prepare-pyodide
+          --wheel-dir .wheels
+          --github-env "$GITHUB_ENV"
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run the phone tests
+        # ``PW_MOBILE`` is redundant with the ``--project`` flags of the
+        # script but makes the opt-in explicit.
+        env:
+          PW_MOBILE: "1"
+        run: npm run test:e2e:mobile
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-mobile
+          path: playwright-report/
+          retention-days: 7

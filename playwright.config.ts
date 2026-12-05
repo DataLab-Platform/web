@@ -25,6 +25,11 @@ import { defineConfig, devices } from "@playwright/test";
  *   * ``benchmark`` (opt-in) — comparative Web-vs-Qt suite under
  *     ``tests/benchmark/``. Long-running and dependency-heavy; kept
  *     manual (``npm run bench:run`` / ``--project=benchmark``).
+ *   * ``mobile-chromium`` / ``mobile-webkit`` (opt-in) — the compact layout
+ *     of phones under ``tests/e2e/mobile/``, on an emulated Pixel 7
+ *     (Chromium) and iPhone 13 (WebKit, the engine of every iPhone browser).
+ *     Run with ``npm run test:e2e:mobile``; the on-demand ``mobile`` CI
+ *     workflow drives them (see ``.github/workflows/mobile.yml``).
  *   * ``repro`` (opt-in, env-gated) — throwaway ``_repro_*`` probes.
  *     The ``chromium`` project ``testIgnore``s ``_repro_*`` so a
  *     forgotten probe never lands in CI, but that also means a probe
@@ -63,6 +68,12 @@ function wantsProject(name: string, envVar: string): boolean {
 }
 const includePerf = wantsProject("perf", "PW_PERF");
 const includeBenchmark = wantsProject("benchmark", "PW_BENCH");
+// Both mobile projects share ``PW_MOBILE`` (evaluated for each name, so that
+// the flag of either one registers both: ``--project`` still selects).
+const includeMobile =
+  wantsProject("mobile-chromium", "PW_MOBILE") ||
+  wantsProject("mobile-webkit", "PW_MOBILE");
+const MOBILE_SPECS = /tests[\\/]e2e[\\/]mobile[\\/].*\.spec\.ts/;
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 240_000,
@@ -101,6 +112,8 @@ export default defineConfig({
         // ``playwright.demo.config.ts`` (video on) via ``npm run demo:gif``
         // and must never run as part of the regression suite.
         /demo[\\/]demo\.spec\.ts/,
+        // Phone specs run on emulated phones only (``mobile-*`` projects).
+        MOBILE_SPECS,
       ],
     },
     // Opt-in performance project — only present when targeted via
@@ -166,6 +179,22 @@ export default defineConfig({
             name: "repro",
             use: { ...devices["Desktop Chrome"] },
             testMatch: [/_repro_.*\.spec\.ts/],
+          },
+        ]
+      : []),
+    // Opt-in phone projects (compact layout): emulated touch screens, in
+    // the browser engines of Android phones and iPhones.
+    ...(includeMobile
+      ? [
+          {
+            name: "mobile-chromium",
+            use: { ...devices["Pixel 7"] },
+            testMatch: [MOBILE_SPECS],
+          },
+          {
+            name: "mobile-webkit",
+            use: { ...devices["iPhone 13"] },
+            testMatch: [MOBILE_SPECS],
           },
         ]
       : []),

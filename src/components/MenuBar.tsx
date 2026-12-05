@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import logoUrl from "../assets/DataLab.svg";
 import type { ActionDescriptor, ActionState } from "../actions/types";
 import { buildMenuTree } from "../actions/buildMenu";
@@ -6,6 +6,7 @@ import { MenuDropdown } from "./MenuDropdown";
 import { ConsoleStatusIndicator } from "./ConsoleStatusIndicator";
 import { MemoryUsageIndicator } from "./MemoryUsageIndicator";
 import { useTheme } from "../utils/theme";
+import { COMPACT_HIDDEN_ACTION_IDS, useIsCompact } from "../utils/layout";
 import { t } from "../i18n/translate";
 import type { RuntimeApi } from "../runtime/runtime";
 
@@ -69,20 +70,45 @@ export function MenuBar(props: Props) {
     onToggleAIPanel,
     onOpenCommandPalette,
   } = props;
-  const tree = useMemo(() => buildMenuTree(actions), [actions]);
+  // The compact layout (phones) leaves out the actions of the features it
+  // does not show, and shows the menus in a drawer, as an accordion.
+  const compact = useIsCompact();
+  const visibleActions = useMemo(
+    () =>
+      compact
+        ? actions.filter((action) => !COMPACT_HIDDEN_ACTION_IDS.has(action.id))
+        : actions,
+    [actions, compact],
+  );
+  const tree = useMemo(() => buildMenuTree(visibleActions), [visibleActions]);
   const [openTop, setOpenTop] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
+
+  const closeMenus = useCallback(() => {
+    setOpenTop(null);
+    setDrawerOpen(false);
+  }, []);
+
+  // A menu opened from elsewhere (e.g. the Welcome page clicking
+  // ``[data-menu-top="Create"]``) opens the drawer that holds it.
+  useEffect(() => {
+    if (compact && openTop !== null) setDrawerOpen(true);
+  }, [compact, openTop]);
+  useEffect(() => {
+    if (!compact) setDrawerOpen(false);
+  }, [compact]);
 
   // Close on outside-click / Escape.
   useEffect(() => {
-    if (openTop === null) return;
+    if (openTop === null && !drawerOpen) return;
     const handleDown = (event: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(event.target as Node)) {
         setOpenTop(null);
       }
     };
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenTop(null);
+      if (event.key === "Escape") closeMenus();
     };
     document.addEventListener("mousedown", handleDown);
     document.addEventListener("keydown", handleKey);
@@ -90,10 +116,29 @@ export function MenuBar(props: Props) {
       document.removeEventListener("mousedown", handleDown);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [openTop]);
+  }, [openTop, drawerOpen, closeMenus]);
+
+  const navClassName = compact
+    ? "menubar-nav menubar-nav--drawer" + (drawerOpen ? " open" : "")
+    : "menubar-nav";
 
   return (
-    <div className="menubar" ref={barRef}>
+    <div
+      className={"menubar" + (compact ? " menubar--compact" : "")}
+      ref={barRef}
+    >
+      {compact && (
+        <button
+          type="button"
+          className="menubar-drawer-toggle"
+          aria-label={drawerOpen ? t("Close menu") : t("Open menu")}
+          aria-expanded={drawerOpen}
+          aria-controls="menubar-drawer"
+          onClick={() => (drawerOpen ? closeMenus() : setDrawerOpen(true))}
+        >
+          <span aria-hidden="true">{drawerOpen ? "\u2715" : "\u2630"}</span>
+        </button>
+      )}
       <div className="menubar-brand">
         <img className="menubar-logo" src={logoUrl} alt="" aria-hidden="true" />
         <h1>DataLab</h1>
@@ -107,7 +152,11 @@ export function MenuBar(props: Props) {
           Beta
         </button>
       </div>
-      <nav className="menubar-nav" role="menubar">
+      <nav
+        className={navClassName}
+        role="menubar"
+        id={compact ? "menubar-drawer" : undefined}
+      >
         {tree.map((node) => {
           const isOpen = openTop === node.label;
           const enabled = node.action?.enabled(state) ?? true;
@@ -123,7 +172,7 @@ export function MenuBar(props: Props) {
                 aria-label={node.displayLabel}
                 disabled={!enabled}
                 onClick={() => {
-                  setOpenTop(null);
+                  closeMenus();
                   void node.action?.run();
                 }}
               >
@@ -132,6 +181,14 @@ export function MenuBar(props: Props) {
                   src={node.action.iconUrl}
                   alt=""
                 />
+                {compact && (
+                  <span
+                    className="menubar-icon-action__label"
+                    aria-hidden="true"
+                  >
+                    {node.displayLabel}
+                  </span>
+                )}
               </button>
             );
           }
@@ -152,13 +209,16 @@ export function MenuBar(props: Props) {
                 event.stopPropagation();
                 if (!enabled) return;
                 if (node.action) {
-                  setOpenTop(null);
+                  closeMenus();
                   void node.action.run();
                   return;
                 }
                 setOpenTop((c) => (c === node.label ? null : node.label));
               }}
-              onMouseEnter={() => {
+              onPointerEnter={(event) => {
+                // Touch screens emulate a hover before the click of a tap,
+                // which would open the menu and let the click close it.
+                if (compact || event.pointerType !== "mouse") return;
                 if (!node.action && openTop !== null) setOpenTop(node.label);
               }}
             >
@@ -167,25 +227,30 @@ export function MenuBar(props: Props) {
                 <MenuDropdown
                   nodes={node.children}
                   state={state}
-                  onClose={() => setOpenTop(null)}
+                  onClose={closeMenus}
+                  openOnHover={!compact}
                 />
               )}
             </div>
           );
         })}
       </nav>
-      {onOpenCommandPalette && (
+      {onOpenCommandPalette && !compact && (
         <CommandPaletteButton onOpen={onOpenCommandPalette} />
       )}
       <span className="spacer" />
-      <span
-        className="status"
-        style={{ color: statusKind === "error" ? "#f48771" : undefined }}
-      >
-        {status}
-      </span>
-      {onOpenConsole && <ConsoleStatusIndicator onOpen={onOpenConsole} />}
-      {runtime && (
+      {(!compact || statusKind !== "ready") && (
+        <span
+          className="status"
+          style={{ color: statusKind === "error" ? "#f48771" : undefined }}
+        >
+          {status}
+        </span>
+      )}
+      {onOpenConsole && !compact && (
+        <ConsoleStatusIndicator onOpen={onOpenConsole} />
+      )}
+      {runtime && !compact && (
         <MemoryUsageIndicator
           runtime={runtime}
           onRequestFreeMemory={onFreeMemory}
@@ -195,7 +260,7 @@ export function MenuBar(props: Props) {
           onToggleStoreOnDisk={onToggleStoreOnDisk}
         />
       )}
-      {onToggleAIPanel && (
+      {onToggleAIPanel && !compact && (
         <AIToggleButton visible={!!aiPanelVisible} onToggle={onToggleAIPanel} />
       )}
       <ThemeToggleButton />

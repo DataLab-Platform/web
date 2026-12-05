@@ -9,11 +9,13 @@ import { RuntimeProvider } from "./runtime/RuntimeContext";
 import { WorkspaceProvider } from "./runtime/WorkspaceContext";
 import { preloadPrimaryPlots } from "./components/lazyPlotComponents";
 import { installConsoleCapture } from "./utils/consoleLog";
+import { initLayoutEarly, LayoutModeProvider } from "./utils/layout";
 import { initThemeEarly, ThemeProvider } from "./utils/theme";
 import "./styles.css";
 
 installConsoleCapture();
 initThemeEarly();
+initLayoutEarly();
 initI18nEarly();
 
 const container = document.getElementById("root");
@@ -24,19 +26,21 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <ThemeProvider>
-      <I18nProvider>
-        <RuntimeProvider>
-          <WorkspaceProvider>
-            <DialogProvider>
-              <ProgressProvider>
-                <ToastProvider>
-                  <App />
-                </ToastProvider>
-              </ProgressProvider>
-            </DialogProvider>
-          </WorkspaceProvider>
-        </RuntimeProvider>
-      </I18nProvider>
+      <LayoutModeProvider>
+        <I18nProvider>
+          <RuntimeProvider>
+            <WorkspaceProvider>
+              <DialogProvider>
+                <ProgressProvider>
+                  <ToastProvider>
+                    <App />
+                  </ToastProvider>
+                </ProgressProvider>
+              </DialogProvider>
+            </WorkspaceProvider>
+          </RuntimeProvider>
+        </I18nProvider>
+      </LayoutModeProvider>
     </ThemeProvider>
   </StrictMode>,
 );

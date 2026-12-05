@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- **Menus — submenus:** clicking or tapping a submenu entry, such as **Processing → Fourier analysis**, closed the whole menu, so that touch screens could not reach the actions of a submenu; tapping another menu while a menu was open also closed it. A tap or a click now opens the submenu, and a second tap closes it (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Workspace order:** reopening an HDF5 workspace now preserves the order of its groups and objects (fixes [Issue #141](https://github.com/DataLab-Platform/web/issues/141)).
 - **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.
 
@@ -18,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- **Phones and tablets:** on a small screen (narrower than 900 px or lower than 500 px), DataLab-Web uses a compact layout. It shows one panel at a time (objects, plot, properties) with a tab bar, the menus in a drawer and dialogs that fit the screen; plots pan with one finger and zoom with a pinch. The Macros and Notebooks panels, the AI Assistant and the guided tour are not shown in this layout. `?layout=desktop` or `?layout=compact` in the URL forces either layout (closes [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Embedded JavaScript SDK 1.1:** hosts can open data files, save workspaces, run built-in scientific tools on the selection, observe workspace changes and synchronize the theme (closes [Issue #144](https://github.com/DataLab-Platform/web/issues/144)).
 - **New workspace:** **File → New workspace** starts a clean, untitled workspace without reloading DataLab-Web. Unsaved changes and running Python code are confirmed before they are discarded or stopped; saved files and recent macros and notebooks are kept (closes [Issue #102](https://github.com/DataLab-Platform/web/issues/102)).
 - **X-ray Radiography & NDT application:** DataLab-Web bundles the X-ray Radiography & NDT plugin: radiographic display, magnifications of several object planes, detector corrections, physical quantities, enhancement filters, image quality (SNR, CNR, duplex IQI) and NDT measurements (tangential wall thickness, indication detection), with simulated and real-data examples and a radiography simulator.
@@ -40,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- **Memory at startup:** the Python of the **Macros** and **Notebooks** panels now starts when their tab is first opened, or when a macro or a cell is first run, instead of when DataLab-Web loads. A session that does not use them runs a single Python instance instead of four, which saves about 1.8 GB of memory in Chrome; the first run in a panel that was never opened waits for Python to start (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Processing — Sigima 1.4.1:** the browser uses the published Sigima 1.4.1 release, so these operations now give the same results as in DataLab Desktop 1.4.1 (fixes [Issue #121](https://github.com/DataLab-Platform/web/issues/121)):
   - **X-Y mode** uses only the common interval of the two signals (non-overlapping signals are refused), keeps only the samples within the region of interest of the first signal, takes the labels and units of the Y axes, refuses signals with different X units and pairs signals sharing the same X grid without interpolation; **Replace X by other signal's Y** also keeps only the samples within the region of interest;
   - **quadratic interpolation and resampling** pass through the samples;

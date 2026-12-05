@@ -84,3 +84,20 @@ export function mergeAxis<T extends object>(
 ): T & PlotlyThemeLayout["xaxis"] {
   return { ...themeAxis, ...axis };
 }
+
+/** Plotly ``config`` of the compact layout (touch screens): a modebar that
+ *  stays visible (touch screens have no hover), with the buttons that are
+ *  usable with a finger. Panning and zooming use touch gestures. */
+export const COMPACT_PLOT_CONFIG = {
+  displayModeBar: true,
+  modeBarButtons: [["zoomIn2d", "zoomOut2d", "autoScale2d"]],
+} as const;
+
+/** Plot title of the compact layout: left-aligned and smaller, so that it
+ *  does not run under the modebar of a narrow plot. */
+export const COMPACT_PLOT_TITLE = {
+  x: 0,
+  xref: "paper",
+  xanchor: "left",
+  font: { size: 14 },
+} as const;
