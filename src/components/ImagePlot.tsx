@@ -26,6 +26,7 @@ import {
 import { buildResultAnnotationBox } from "./resultBox";
 import { useTheme } from "../utils/theme";
 import { useIsCompact } from "../utils/layout";
+import { usePinchZoom, type PlotlyGraphDiv } from "../utils/pinchZoom";
 import { t } from "../i18n/translate";
 import {
   COLORMAP_CATEGORIES,
@@ -397,6 +398,9 @@ export function ImagePlot({
   // on-screen plot-area size, both used to size the LOD raster. ``null``
   // view = full extent (fresh image / double-click reset).
   const [viewRange, setViewRange] = useState<ViewRange | null>(null);
+  // True while a touch gesture (compact layout) drives the view: like the
+  // manual pan, it relayouts each frame and sets ``viewRange`` once done.
+  const touchViewActiveRef = useRef(false);
   // User-selected modebar drag mode ("zoom" / "pan"). Echoed back into the
   // layout so a re-render never resets it to the default. ``null`` ⇒ Plotly
   // default ("zoom"). Reset when the image changes.
@@ -522,6 +526,23 @@ export function ImagePlot({
     | null
   >(null);
   const hoverOverlayRef = useRef<ImageHoverOverlayHandle>(null);
+
+  // Touch gestures of the compact layout (pan, pinch zoom): the view follows
+  // the fingers, then ``viewRange`` takes the final range (see the manual
+  // pan below).
+  const [imageHost, setImageHost] = useState<HTMLDivElement | null>(null);
+  usePinchZoom(imageHost, () => gdRef.current as PlotlyGraphDiv | null, {
+    enabled: touchLayout,
+    onChange: (ranges, final) => {
+      const range = { x: ranges.x, y: ranges.y };
+      touchViewActiveRef.current = !final;
+      if (final) {
+        setViewRange(range);
+      } else if (gdRef.current) {
+        relayoutViewRange(gdRef.current, range);
+      }
+    },
+  });
 
   // Read the on-screen plot-area size (in CSS px) from Plotly's resolved
   // layout so the LOD raster targets the actual display resolution. Only
@@ -1292,6 +1313,7 @@ export function ImagePlot({
           // and non-uniform), so ignore Plotly's pan relayout there; we still
           // capture box-zoom (which only relayouts on release).
           userDragmode !== "pan" &&
+          !touchViewActiveRef.current &&
           (ax0 !== undefined ||
             ax1 !== undefined ||
             ay0 !== undefined ||
@@ -1549,6 +1571,7 @@ export function ImagePlot({
 
   const imagePlotEl = (
     <div
+      ref={setImageHost}
       className={`image-plot-host${
         tool === "profiles"
           ? frozen
