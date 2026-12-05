@@ -69,7 +69,7 @@ Key facts:
 - The diagram shows the in-thread topology (`?runtime=main`). By default, `DataLabRuntime` and Pyodide #0 run in a dedicated kernel worker instead (see §3.3, _Worker-hosted runtime_).
 - **One Pyodide instance owns the object model** (`_MODEL` in
   `bootstrap.py`). All UI reads go through it.
-- **Macros and notebooks run in Web Workers** with their own Pyodide instances: one macro worker (plus a warm standby) and one notebook worker shared by all notebooks. Workers never touch the main object model directly: they call back to the main runtime through `proxyBridge`.
+- **Macros and notebooks run in Web Workers** with their own Pyodide instances: one macro worker (plus a warm standby) and one notebook worker shared by all notebooks. They start when their panel is first shown, or at their first run, and not at load time: an unused Pyodide instance would cost hundreds of MB. Workers never touch the main object model directly: they call back to the main runtime through `proxyBridge`.
 - **Processing preview reuses the already-loaded computation runtime**. Python
   deep-copies the source, computes a temporary plotting payload, and never
   publishes the copy or result to the main object model.

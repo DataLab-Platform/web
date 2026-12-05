@@ -5159,6 +5159,7 @@ export default function App() {
                 onCountChanged={setNotebookCount}
                 placement={notebookFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleNotebookFloating}
+                active={notebookFloating || centralView === "notebook"}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);
@@ -5207,6 +5208,7 @@ export default function App() {
                 onRunningChanged={handleMacroRunningChanged}
                 placement={macroFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleMacroFloating}
+                active={macroFloating || centralView === "macro"}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);

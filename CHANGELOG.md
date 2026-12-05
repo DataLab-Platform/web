@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- **Memory at startup:** the Python of the **Macros** and **Notebooks** panels now starts when their tab is first opened, or when a macro or a cell is first run, instead of when DataLab-Web loads. A session that does not use them runs a single Python instance instead of four, which saves about 1.8 GB of memory in Chrome; the first run in a panel that was never opened waits for Python to start (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Processing — Sigima 1.4.1:** the browser uses the published Sigima 1.4.1 release, so these operations now give the same results as in DataLab Desktop 1.4.1 (fixes [Issue #121](https://github.com/DataLab-Platform/web/issues/121)):
   - **X-Y mode** uses only the common interval of the two signals (non-overlapping signals are refused), keeps only the samples within the region of interest of the first signal, takes the labels and units of the Y axes, refuses signals with different X units and pairs signals sharing the same X grid without interpolation; **Replace X by other signal's Y** also keeps only the samples within the region of interest;
   - **quadratic interpolation and resampling** pass through the samples;
