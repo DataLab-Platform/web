@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import { registerActivePlot } from "../aiassistant/plotCapture";
-import { usePlotlyTheme } from "../utils/plotlyTheme";
+import {
+  COMPACT_PLOT_CONFIG,
+  COMPACT_PLOT_TITLE,
+  usePlotlyTheme,
+} from "../utils/plotlyTheme";
 import { reduceSignalForPlot } from "../utils/signalLod";
 import {
   buildCurveTrace,
@@ -22,6 +26,8 @@ import {
   type SignalResultBundle,
 } from "./signalPlotLayout";
 import { useTheme } from "../utils/theme";
+import { useIsCompact } from "../utils/layout";
+import { usePinchZoom, type PlotlyGraphDiv } from "../utils/pinchZoom";
 import { t } from "../i18n/translate";
 import type {
   AnalysisResult,
@@ -109,11 +115,19 @@ export function SignalPlot({
   onEditAxisGroups,
 }: Props) {
   const plotlyTheme = usePlotlyTheme();
+  // Compact layout (touch screens): see ``COMPACT_PLOT_CONFIG``.
+  const touchLayout = useIsCompact() && !roiEditMode;
   const allSignals = useMemo(
     () => [data, ...extraSignals],
     [data, extraSignals],
   );
   const plotHostRef = useRef<HTMLDivElement>(null);
+  usePinchZoom(
+    () =>
+      plotHostRef.current?.querySelector<PlotlyGraphDiv>(".js-plotly-plot") ??
+      null,
+    { enabled: touchLayout },
+  );
   const [plotWidth, setPlotWidth] = useState(() =>
     typeof window === "undefined"
       ? DEFAULT_SIGNAL_PLOT_WIDTH
@@ -684,9 +698,14 @@ export function SignalPlot({
     () => ({
       ...plotlyTheme,
       ...themedAxes,
-      title: { text: data.title },
+      // Compact layout: a left-aligned title, clear of the modebar.
+      title: touchLayout
+        ? { ...COMPACT_PLOT_TITLE, text: data.title }
+        : { text: data.title },
       autosize: true,
-      margin: { l: 70, r: 30, t: 40, b: 55 },
+      margin: touchLayout
+        ? { l: 50, r: 12, t: 40, b: 45 }
+        : { l: 70, r: 30, t: 40, b: 55 },
       showlegend: resultTraces.length > 0 || extraSignals.length > 0,
       // The prefixed multi-layout revision makes Plotly fully reconcile each
       // single-trace update, adding ~300 ms for a 1M-sample source.
@@ -715,6 +734,7 @@ export function SignalPlot({
           }
         : undefined,
       ...(roiEditMode && drawGeometry ? { dragmode: "drawrect" as const } : {}),
+      ...(touchLayout ? { dragmode: "pan" as const } : {}),
       shapes: allShapes,
       annotations: allAnnotations,
     }),
@@ -735,15 +755,20 @@ export function SignalPlot({
       drawGeometry,
       allShapes,
       allAnnotations,
+      touchLayout,
     ],
   );
   const config = useMemo(
     () => ({
       responsive: true,
       displaylogo: false,
-      modeBarButtonsToAdd: roiEditMode
-        ? ["drawrect", "eraseshape"]
-        : ["drawline", "drawrect", "drawopenpath", "eraseshape"],
+      ...(touchLayout
+        ? COMPACT_PLOT_CONFIG
+        : {
+            modeBarButtonsToAdd: roiEditMode
+              ? ["drawrect", "eraseshape"]
+              : ["drawline", "drawrect", "drawopenpath", "eraseshape"],
+          }),
       editable: false,
       edits: {
         annotationPosition: true,
@@ -752,7 +777,7 @@ export function SignalPlot({
         shapePosition: true,
       },
     }),
-    [roiEditMode],
+    [roiEditMode, touchLayout],
   );
 
   return (

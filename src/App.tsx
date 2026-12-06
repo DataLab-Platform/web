@@ -49,6 +49,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { Toolbar } from "./components/Toolbar";
 import {
   buildAIAssistantActions,
+  buildLayoutActions,
   buildFeatureActions,
   buildHelpActions,
   buildImageAnalysisActions,
@@ -153,11 +154,13 @@ import {
 } from "./components/welcome/tourSteps";
 import { AISettingsDialog } from "./components/AIAssistant/AISettingsDialog";
 import { Splitter } from "./components/Splitter";
+import { CompactTabBar, type CompactPane } from "./components/CompactTabBar";
 import { FloatingDockStack } from "./components/FloatingDock";
 import { DraggableFloating } from "./components/DraggableFloating";
 import { type MacroPanelHandle } from "./components/MacroPanel";
 import { type NotebookPanelHandle } from "./components/notebook/NotebookPanel";
 import { useTheme } from "./utils/theme";
+import { useIsCompact, useLayoutPreference } from "./utils/layout";
 import { pickDirectoryRecursive, groupByFolder } from "./utils/pickDirectory";
 import { parseApplicationDeepLink } from "./utils/applicationDeepLink";
 import {
@@ -501,6 +504,14 @@ export default function App() {
   const treeKindRef = useRef<PanelKind>(treeKind);
   treeKindRef.current = treeKind;
   const [centralView, setCentralView] = useState<CentralView>("plot");
+  // Compact layout (phones, tablets in portrait): one panel at a time, the
+  // plot first, where the loading screen and the welcome page show.
+  const compact = useIsCompact();
+  const [compactPane, setCompactPane] = useState<CompactPane>("plot");
+  // The compact layout shows neither the Macros nor the Notebooks tab.
+  useEffect(() => {
+    if (compact && centralView !== "plot") setCentralView("plot");
+  }, [compact, centralView]);
   const [notebookPanel] = useState(
     () => new PendingHandle<NotebookPanelHandle>("Notebook panel"),
   );
@@ -1067,6 +1078,16 @@ export default function App() {
       })),
     [],
   );
+  // Compact layout: show a new current object (e.g. the result of a
+  // processing) on the plot, and analysis results on the object panel.
+  useEffect(() => {
+    if (compact && currentId !== null) setCompactPane("plot");
+  }, [compact, currentId]);
+  useEffect(() => {
+    if (compact && sideTabRequest?.tab === "results") {
+      setCompactPane("details");
+    }
+  }, [compact, sideTabRequest]);
 
   const theme = useTheme().theme;
 
@@ -1341,13 +1362,16 @@ export default function App() {
       if (centralView !== "plot" && ids.length > 0) {
         setCentralView("plot");
       }
+      // In the compact layout, the tree hides the plot: show the object
+      // that was just tapped.
+      if (compact && ids.length > 0) setCompactPane("plot");
       setSelectedIds(ids);
       setCurrentId(current);
       // Objects XOR groups (mirrors desktop): a group click passes the
       // selected group ids; any other selection clears the group selection.
       setSelectedGroupIds(groupIds ?? []);
     },
-    [centralView, setSelectedIds],
+    [centralView, compact, setSelectedIds],
   );
 
   // Track whether *any* selected object has a ROI, so the ROI "Remove
@@ -4860,6 +4884,9 @@ export default function App() {
 
   // Locale state powering the View › Language submenu.
   const { locale, setLocale, availableLocales } = useTranslation();
+  // Choice of the View › Layout submenu.
+  const { preference: layoutPreference, setPreference: setLayoutPreference } =
+    useLayoutPreference();
 
   const actions = useMemo(
     () => [
@@ -4926,6 +4953,10 @@ export default function App() {
         locale,
         availableLocales,
         onSetLocale: setLocale,
+      }),
+      ...buildLayoutActions({
+        preference: layoutPreference,
+        onSetPreference: setLayoutPreference,
       }),
       ...buildAIAssistantActions({
         visible: aiPanelVisible,
@@ -5114,6 +5145,8 @@ export default function App() {
       locale,
       setLocale,
       availableLocales,
+      layoutPreference,
+      setLayoutPreference,
     ],
   );
 
@@ -5159,6 +5192,7 @@ export default function App() {
                 onCountChanged={setNotebookCount}
                 placement={notebookFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleNotebookFloating}
+                preload={!compact}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);
@@ -5207,6 +5241,7 @@ export default function App() {
                 onRunningChanged={handleMacroRunningChanged}
                 placement={macroFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleMacroFloating}
+                preload={!compact}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);
@@ -5270,7 +5305,9 @@ export default function App() {
           actions={actions}
           state={actionState}
         />
-        {showToolbar && <Toolbar actions={actions} state={actionState} />}
+        {showToolbar && !compact && (
+          <Toolbar actions={actions} state={actionState} />
+        )}
         {recoveryBanner && (
           <RecoveryBanner
             macroCount={recoveryBanner.macros}
@@ -5278,8 +5315,14 @@ export default function App() {
             onDismiss={() => setRecoveryBanner(null)}
           />
         )}
-        <div className="workspace">
-          <aside className="panel" style={{ width: leftPanelWidth }}>
+        <div
+          className="workspace"
+          data-compact-pane={compact ? compactPane : undefined}
+        >
+          <aside
+            className="panel"
+            style={compact ? undefined : { width: leftPanelWidth }}
+          >
             <div data-tour="tree-kind-switcher">
               <TreeKindSwitcher
                 active={treeKind}
@@ -5301,30 +5344,35 @@ export default function App() {
                 onDeleteObjects={deleteObjects}
                 onMoveObjects={handleMoveObjects}
                 onObjectContextMenu={handleObjectContextMenu}
+                allowDrag={!compact}
               />
             </div>
           </aside>
-          <Splitter
-            side="left"
-            value={leftPanelWidth}
-            min={180}
-            max={500}
-            onChange={setLeftPanelWidth}
-            onCommit={persistLeftPanelWidth}
-            ariaLabel={t("Resize left panel")}
-          />
+          {!compact && (
+            <Splitter
+              side="left"
+              value={leftPanelWidth}
+              min={180}
+              max={500}
+              onChange={setLeftPanelWidth}
+              onCommit={persistLeftPanelWidth}
+              ariaLabel={t("Resize left panel")}
+            />
+          )}
           <main className="plot-area" data-tour="plot-host">
-            <div data-tour="central-view-switcher">
-              <CentralViewSwitcher
-                active={centralView}
-                onChange={handleCentralViewChange}
-                disabled={status !== "ready" || busy}
-                detached={{
-                  notebook: notebookFloating,
-                  macro: macroFloating,
-                }}
-              />
-            </div>
+            {!compact && (
+              <div data-tour="central-view-switcher">
+                <CentralViewSwitcher
+                  active={centralView}
+                  onChange={handleCentralViewChange}
+                  disabled={status !== "ready" || busy}
+                  detached={{
+                    notebook: notebookFloating,
+                    macro: macroFloating,
+                  }}
+                />
+              </div>
+            )}
             {/*
               Stable host divs for the Notebook / Macro panels.  They
               are *targets* for the panels' portal element (managed
@@ -5608,15 +5656,17 @@ export default function App() {
           </main>
           {runtime && centralView === "plot" && (
             <>
-              <Splitter
-                side="right"
-                value={sidePanelWidth}
-                min={260}
-                max={900}
-                onChange={setSidePanelWidth}
-                onCommit={persistSidePanelWidth}
-                ariaLabel="Resize results panel"
-              />
+              {!compact && (
+                <Splitter
+                  side="right"
+                  value={sidePanelWidth}
+                  min={260}
+                  max={900}
+                  onChange={setSidePanelWidth}
+                  onCommit={persistSidePanelWidth}
+                  ariaLabel="Resize results panel"
+                />
+              )}
               <SidePanel
                 runtime={runtime}
                 currentId={currentId}
@@ -5626,7 +5676,7 @@ export default function App() {
                 tabRequest={sideTabRequest}
                 results={results}
                 onClearResults={handleClearResults}
-                width={sidePanelWidth}
+                width={compact ? undefined : sidePanelWidth}
                 onSelectObject={(id, kind) => void refreshPanelKind(kind, id)}
               />
             </>
@@ -5695,7 +5745,7 @@ export default function App() {
                 />
               </DraggableFloating>
             )}
-          {runtime && aiPanelVisible && aiPanelCollapsed && (
+          {runtime && !compact && aiPanelVisible && aiPanelCollapsed && (
             <button
               type="button"
               className="ai-floating-pill"
@@ -5707,7 +5757,7 @@ export default function App() {
               AI
             </button>
           )}
-          {runtime && aiPanelVisible && !aiPanelCollapsed && (
+          {runtime && !compact && aiPanelVisible && !aiPanelCollapsed && (
             <DraggableFloating
               storageKey="datalab-web.aiPanelFloating"
               defaultWidth={400}
@@ -5752,6 +5802,13 @@ export default function App() {
             </div>
           )}
         </div>
+        {compact && (
+          <CompactTabBar
+            active={compactPane}
+            onChange={setCompactPane}
+            treeKind={treeKind === "image" ? "image" : "signal"}
+          />
+        )}
         <GuidedTour
           open={tourOpen}
           steps={tourSteps}

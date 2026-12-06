@@ -8,6 +8,7 @@ import {
   buildImageCreationActions,
   buildPluginActions,
   buildViewActions,
+  buildLayoutActions,
   buildPlotResultsAction,
   excludeExplicitPluginFeatures,
   isFeatureActionEnabled,
@@ -677,6 +678,25 @@ describe("buildSignalCreationActions / buildImageCreationActions", () => {
     );
     act.run();
     expect(onCreate).toHaveBeenCalledWith("ramp");
+  });
+});
+
+describe("buildLayoutActions", () => {
+  it("offers the automatic, compact and desktop layouts as radio choices", () => {
+    const onSetPreference = vi.fn();
+    const actions = buildLayoutActions({
+      preference: "auto",
+      onSetPreference,
+    });
+    expect(actions.map((a) => [a.menuPath, a.checkable, a.checked])).toEqual([
+      ["View/Layout/Automatic", "radio", true],
+      ["View/Layout/Compact", "radio", false],
+      ["View/Layout/Desktop", "radio", false],
+    ]);
+    actions[0].run();
+    expect(onSetPreference).not.toHaveBeenCalled();
+    actions[2].run();
+    expect(onSetPreference).toHaveBeenCalledWith("desktop");
   });
 });
 
