@@ -13,8 +13,11 @@ import { registerActivePlot } from "../aiassistant/plotCapture";
 import {
   COMPACT_PLOT_CONFIG,
   COMPACT_PLOT_TITLE,
+  NARROW_MODEBAR_REMOVED_BUTTONS,
+  plotTitleLayout,
   usePlotlyTheme,
 } from "../utils/plotlyTheme";
+import { usePlotTitleFit } from "../utils/plotTitleFit";
 import { hexToRgba, roiLineColor } from "../runtime/plotStyles";
 import {
   buildRoiOverlays,
@@ -258,6 +261,12 @@ export function ImagePlot({
   // Compact layout (touch screens), except while drawing regions (ROI
   // editing, statistics tool): see ``COMPACT_PLOT_CONFIG``.
   const touchLayout = useIsCompact() && !roiEditMode && tool !== "stats";
+  // Desktop layout: keep the title clear of the modebar in narrow plots.
+  const {
+    fit: titleFit,
+    narrowModebar,
+    trackPlot: trackTitleFit,
+  } = usePlotTitleFit();
 
   // Reset transient tool state when the underlying image changes.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -826,11 +835,12 @@ export function ImagePlot({
     // sizes the windowed LOD bitmap so the decimated image matches the view.
     const xRange = displayRange.x;
     const yRange = displayRange.y;
+    const desktopTitle = plotTitleLayout(titleFit, data.title || "");
     return {
       ...plotlyTheme,
       title: touchLayout
         ? { ...COMPACT_PLOT_TITLE, text: data.title || "" }
-        : { text: data.title || "" },
+        : desktopTitle.title,
       autosize: true,
       uirevision: data.id,
       margin: touchLayout
@@ -841,7 +851,7 @@ export function ImagePlot({
             // the colorbar without overlapping it (only needed when there
             // are analysis results to label).
             r: resultTraces.length > 0 ? 140 : 30,
-            t: 40,
+            t: desktopTitle.marginTop,
             b: 50,
           },
       images: layoutImages,
@@ -943,6 +953,7 @@ export function ImagePlot({
     tool,
     drawGeometry,
     touchLayout,
+    titleFit,
   ]);
 
   const plotConfig = useMemo(
@@ -967,9 +978,12 @@ export function ImagePlot({
               : tool === "stats"
                 ? ["drawrect", "eraseshape"]
                 : [],
+            ...(narrowModebar
+              ? { modeBarButtonsToRemove: NARROW_MODEBAR_REMOVED_BUTTONS }
+              : {}),
           }),
     }),
-    [roiEditMode, tool, touchLayout],
+    [roiEditMode, tool, touchLayout, narrowModebar],
   );
 
   const handleHover = useCallback(
@@ -1546,6 +1560,7 @@ export function ImagePlot({
         gdRef.current = gd as unknown as typeof gdRef.current;
         registerActivePlot("image", gd);
         readPlotPx(gdRef.current);
+        trackTitleFit(gd);
         // ``react-plotly.js`` does not type ``onRelayouting`` (the live,
         // per-frame drag event). Bind it imperatively so ROI drags update
         // the overlay/form continuously instead of only on mouse release.
@@ -1560,6 +1575,7 @@ export function ImagePlot({
         gdRef.current = gd as unknown as typeof gdRef.current;
         registerActivePlot("image", gd);
         readPlotPx(gdRef.current);
+        trackTitleFit(gd);
       }}
       onPurge={() => {
         gdRef.current = null;

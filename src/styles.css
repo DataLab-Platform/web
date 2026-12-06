@@ -1469,16 +1469,26 @@ input {
   background: var(--panel-alt);
 }
 
+/* The tab bar is the container of its own width queries: the central
+   area narrows with the object tree, the side panel and the window. */
+.central-view-switcher-host {
+  container: central-view-switcher / inline-size;
+  flex: 0 0 auto;
+}
+
 .central-view-switcher {
   display: flex;
   justify-content: flex-start;
   border-bottom: 1px solid var(--border);
   background: var(--panel-alt);
+  /* Never draw the tabs over the side panel, whatever their width. */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .central-view-switcher-tab {
-  flex: 0 0 auto;
-  min-width: 160px;
+  flex: 0 1 160px;
+  min-width: 0;
   padding: 5px 10px;
   background: transparent;
   border: none;
@@ -1496,6 +1506,26 @@ input {
 
 .central-view-switcher-tab:last-child {
   border-right: none;
+}
+
+.central-view-switcher-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow central area: icon-only tabs (the label stays the accessible
+   name and the tooltip of the tab). */
+@container central-view-switcher (max-width: 420px) {
+  .central-view-switcher-tab {
+    flex: 0 0 auto;
+    padding: 5px 14px;
+  }
+
+  .central-view-switcher-tab-label {
+    display: none;
+  }
 }
 
 .central-view-switcher-tab:hover:not(:disabled) {

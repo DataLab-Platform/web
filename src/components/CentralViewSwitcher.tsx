@@ -42,6 +42,9 @@ const TABS: TabConfig[] = [
  * floating overlay instead of occupying the central area.  Detached
  * tabs gain a "↗" glyph; clicking such a tab is forwarded to the
  * host so it can focus the corresponding overlay.
+ *
+ * The tabs shrink with the central area and show their icon only when
+ * it is narrow (see ``.central-view-switcher`` in ``styles.css``).
  */
 export function CentralViewSwitcher({
   active,
@@ -68,6 +71,7 @@ export function CentralViewSwitcher({
             aria-label={
               isDetached ? t("{label} (detached)", { label: tLabel }) : tLabel
             }
+            title={tLabel}
             disabled={disabled}
             className={`central-view-switcher-tab${isActive ? " active" : ""}`}
             onClick={() => onChange(view)}
@@ -75,7 +79,7 @@ export function CentralViewSwitcher({
             {iconUrl && (
               <img src={iconUrl} alt="" className="switcher-tab-icon" />
             )}
-            {tLabel}
+            <span className="central-view-switcher-tab-label">{tLabel}</span>
             {isDetached && (
               <span
                 className="central-view-switcher-tab-detached"

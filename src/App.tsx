@@ -5364,7 +5364,10 @@ export default function App() {
           )}
           <main className="plot-area" data-tour="plot-host">
             {!compact && (
-              <div data-tour="central-view-switcher">
+              <div
+                className="central-view-switcher-host"
+                data-tour="central-view-switcher"
+              >
                 <CentralViewSwitcher
                   active={centralView}
                   onChange={handleCentralViewChange}
