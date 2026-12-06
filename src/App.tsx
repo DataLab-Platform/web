@@ -136,6 +136,7 @@ import { ObjectPropertiesDialog } from "./components/ObjectPropertiesDialog";
 import { RoiPanel } from "./components/RoiPanel";
 import type { RoiDrawGeometry } from "./components/RoiPanel";
 import { RecoveryBanner } from "./components/RecoveryBanner";
+import { InsecureContextBanner } from "./components/InsecureContextBanner";
 import {
   SaveToDirectoryDialog,
   type SaveToDirectoryResult,
@@ -181,6 +182,7 @@ import {
 import { formatBytes } from "./utils/memory";
 import { imageCenter, imageExtent } from "./utils/pixelCenters";
 import { PendingHandle } from "./utils/pendingHandle";
+import { randomId } from "./utils/randomId";
 import { listRecent } from "./storage/recentStore";
 import type {
   AnalysisResult,
@@ -1805,7 +1807,7 @@ export default function App() {
               values,
             );
           }
-          const commandId = crypto.randomUUID();
+          const commandId = randomId();
           const { results } = await runWithProgress<string[]>({
             title: t("Computing: {feature}", { feature: feature.label }),
             total: sourceIds.length,
@@ -5308,6 +5310,7 @@ export default function App() {
         {showToolbar && !compact && (
           <Toolbar actions={actions} state={actionState} />
         )}
+        <InsecureContextBanner />
         {recoveryBanner && (
           <RecoveryBanner
             macroCount={recoveryBanner.macros}
