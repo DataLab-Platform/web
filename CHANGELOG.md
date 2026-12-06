@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- **Opening over plain HTTP:** opened over plain HTTP from an address other than `localhost`, e.g. a build opened from a phone on the local network or a deployment without HTTPS, DataLab-Web never became ready and showed _Failed to initialise Sigima — Cannot read properties of undefined (reading 'digest')_. It now starts there, with a notice explaining that storing data on disk, installing plugin wheels and saving the AI assistant API key need HTTPS (fixes [Issue #151](https://github.com/DataLab-Platform/web/issues/151)).
 - **Menus — submenus:** clicking or tapping a submenu entry, such as **Processing → Fourier analysis**, closed the whole menu, so that touch screens could not reach the actions of a submenu; tapping another menu while a menu was open also closed it. A tap or a click now opens the submenu, and a second tap closes it (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Workspace order:** reopening an HDF5 workspace now preserves the order of its groups and objects (fixes [Issue #141](https://github.com/DataLab-Platform/web/issues/141)).
 - **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.

@@ -11,6 +11,7 @@
  */
 
 import { t } from "../i18n/translate";
+import { sha256Hex as sha256HexBytes } from "../utils/sha256";
 
 const ADDRESS_KEY = "datalab-web.capsuleRegistry.address";
 const TOKEN_KEY = "datalab-web.capsuleRegistry.token";
@@ -75,10 +76,7 @@ export interface RegistryRevision {
 export async function sha256Hex(
   data: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
+  return sha256HexBytes(data);
 }
 
 /**

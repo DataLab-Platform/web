@@ -1,6 +1,7 @@
 import cameraWheelUrl from "./builtin_wheels/datalab_camera_characterization-0.3.0-py3-none-any.whl?url";
 import pulseWheelUrl from "./builtin_wheels/datalab_pulse_characterization-0.2.1-py3-none-any.whl?url";
 import radiographyWheelUrl from "./builtin_wheels/datalab_radiography-0.1.0-py3-none-any.whl?url";
+import { sha256Hex } from "../utils/sha256";
 
 export interface BundledPluginWheel {
   distribution: string;
@@ -53,17 +54,6 @@ export function getBundledPluginWheel(
   return wheel;
 }
 
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const buffer = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
 /** Fetch and verify one Vite-bundled wheel without consulting package indexes. */
 export async function fetchBundledPluginWheel(
   wheel: BundledPluginWheel,
@@ -83,7 +73,7 @@ export async function fetchBundledPluginWheel(
         `expected ${wheel.sizeBytes}, got ${bytes.byteLength}`,
     );
   }
-  const digest = await sha256(bytes);
+  const digest = await sha256Hex(bytes);
   if (digest !== wheel.sha256) {
     throw new Error(
       `Bundled plugin wheel ${wheel.distribution} SHA-256 mismatch: ` +
