@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { gestureRange } from "../../../src/utils/pinchZoom";
+import {
+  gestureRange,
+  usePinchZoom,
+  type PlotlyGraphDiv,
+} from "../../../src/utils/pinchZoom";
 
 describe("gestureRange", () => {
   it("zooms around the point under the fingers", () => {
@@ -25,5 +30,70 @@ describe("gestureRange", () => {
     const [start, end] = gestureRange([0, 3], 1 / 3, 1 / 3, 3);
     expect(start).toBeCloseTo(2 / 3);
     expect(end).toBeCloseTo(5 / 3);
+  });
+});
+
+describe("usePinchZoom", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  /** A plot whose 100 x 100 px area shows [0, 100] on both axes, the frames
+   *  of the gesture being run by the returned ``flushFrames``. */
+  function setUp(onChange: (...args: unknown[]) => void) {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+      frames.push(callback),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const host = document.createElement("div");
+    const graph = document.createElement("div") as PlotlyGraphDiv;
+    graph._fullLayout = {
+      _subplots: { cartesian: ["xy"] },
+      xaxis: { range: [0, 100], _offset: 0, _length: 100 },
+      yaxis: { range: [0, 100], _offset: 0, _length: 100 },
+    };
+    host.appendChild(graph);
+    document.body.appendChild(host);
+    const hook = renderHook(
+      ({ enabled }) => usePinchZoom(host, () => graph, { enabled, onChange }),
+      { initialProps: { enabled: true } },
+    );
+    const touch = (type: string, x: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "touches", {
+        value: [{ clientX: x, clientY: 50 }],
+      });
+      graph.dispatchEvent(event);
+    };
+    const flushFrames = () => frames.splice(0).forEach((frame) => frame(0));
+    return { hook, touch, flushFrames };
+  }
+
+  it("finishes a gesture interrupted by disabling the hook", () => {
+    // E.g. a tablet rotated during a pan, switching to the desktop layout:
+    // the end of the gesture is not received anymore.
+    const onChange = vi.fn();
+    const { hook, touch, flushFrames } = setUp(onChange);
+    touch("touchstart", 50);
+    touch("touchmove", 70); // Beyond the tap slop: the pan starts here.
+    touch("touchmove", 80);
+    flushFrames();
+    const ranges = { xKey: "xaxis", yKey: "yaxis", x: [-10, 90], y: [0, 100] };
+    expect(onChange.mock.calls).toEqual([[ranges, false]]);
+    hook.rerender({ enabled: false });
+    expect(onChange.mock.calls).toEqual([
+      [ranges, false],
+      [ranges, true],
+    ]);
+  });
+
+  it("leaves the view unchanged when a tap is interrupted", () => {
+    const onChange = vi.fn();
+    const { hook, touch } = setUp(onChange);
+    touch("touchstart", 50);
+    hook.unmount();
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

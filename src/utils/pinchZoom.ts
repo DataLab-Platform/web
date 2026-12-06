@@ -220,7 +220,8 @@ export interface PinchZoomOptions {
   /** Handle the gestures (e.g. not while drawing regions of interest). */
   enabled: boolean;
   /** Apply the ranges: ``final`` is false while the fingers move, true
-   *  once they are lifted. Defaults to :func:`relayoutRanges`. */
+   *  once they are lifted or the gesture is interrupted (hook disabled or
+   *  unmounted). Defaults to :func:`relayoutRanges`. */
   onChange?: (ranges: TouchViewRanges, final: boolean) => void;
 }
 
@@ -322,6 +323,13 @@ export function usePinchZoom(
     host.addEventListener("touchcancel", onEnd, { capture: true });
     return () => {
       cancelFrame();
+      // Disabled or unmounted during a gesture (e.g. a rotation switching to
+      // the desktop layout): its end will not be received, so finish it now.
+      const interrupted = gesture;
+      if (interrupted?.moved && interrupted.latest) {
+        apply(interrupted.latest, true);
+      }
+      gesture = null;
       host.removeEventListener("touchstart", onStart, { capture: true });
       host.removeEventListener("touchmove", onMove, { capture: true });
       host.removeEventListener("touchend", onEnd, { capture: true });
