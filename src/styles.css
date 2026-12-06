@@ -101,12 +101,6 @@ input {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  /* Dynamic height: on phones, ``100vh`` includes the area hidden by the
-     browser's address bar. */
-  height: 100dvh;
-  /* No double-tap zoom (nor its tap delay) on touch screens; pinch zoom
-     and scrolling are kept. */
-  touch-action: manipulation;
 }
 
 .app > .workspace {
@@ -1175,7 +1169,6 @@ input {
 .side-panel-popped {
   width: 100%;
   height: 100vh;
-  height: 100dvh;
   border-left: 0;
 }
 
@@ -7004,8 +6997,14 @@ input {
 }
 
 :root[data-layout="compact"] .app {
+  /* Dynamic height: on phones, ``100vh`` includes the area hidden by the
+     browser's address bar. */
+  height: 100dvh;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+  /* No double-tap zoom (nor its tap delay); pinch zoom and scrolling are
+     kept. */
+  touch-action: manipulation;
 }
 
 /* Header: menu button, brand, status while loading, theme toggle. */

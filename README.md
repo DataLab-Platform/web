@@ -31,7 +31,7 @@ DataLab Web mirrors a large portion of the desktop application surface:
 - **Plugins** — portable `PluginBase` classes, hosted through a browser shim of the desktop plugin API. Simple plugins can share a class with Desktop; plugins using Web-specific asynchronous dialogs need a Web adapter. See [doc/plugins.md](doc/plugins.md) for the supported API.
 - **I/O** — HDF5 browser (via `h5py` in Pyodide), text import wizard and per-directory save dialog.
 - **UI niceties** — light / dark theme, persisted layout, pop-out result panel, contextual help, full [internationalisation](doc/i18n.md).
-- **Phones and tablets** — on small screens, a compact layout shows one panel at a time (objects, plot, properties) with the menus in a drawer, full-screen dialogs and touch gestures on plots (pan, pinch zoom). See [Phones and tablets](doc/userguide/differences-from-desktop.md#phones-and-tablets).
+- **Phones and tablets** — on phones and tablets with a small screen, a compact layout shows one panel at a time (objects, plot, properties) with the menus in a drawer, full-screen dialogs and touch gestures on plots (pan, pinch zoom); computers keep the usual layout, and **View → Layout** switches between both. See [Phones and tablets](doc/userguide/differences-from-desktop.md#phones-and-tablets).
 
 ## Architecture overview
 

@@ -141,6 +141,8 @@ They run in CI only on demand, through [.github/workflows/mobile.yml](../.github
 - manually via **Run workflow** (`workflow_dispatch`);
 - on a pull request labelled `run-mobile`.
 
+Computers must never switch to the compact layout: [tests/e2e/desktop_layout.spec.ts](../tests/e2e/desktop_layout.spec.ts), in the default `chromium` project, checks it on a small window with a touch screen, as well as the **View → Layout** choice.
+
 Touch gestures (pinch zoom) are simulated with the Chrome DevTools Protocol, so their tests are skipped under WebKit. Emulation checks the layout and the browser engine, not the limits of real phones (memory, actual gestures, on-screen keyboard): validate changes of the compact layout on a real iPhone and a real Android phone as well.
 
 ### Running a `_repro_*` throwaway probe

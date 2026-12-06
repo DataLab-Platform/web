@@ -218,7 +218,7 @@ export function MenuBar(props: Props) {
               onPointerEnter={(event) => {
                 // Touch screens emulate a hover before the click of a tap,
                 // which would open the menu and let the click close it.
-                if (compact || event.pointerType !== "mouse") return;
+                if (compact || event.pointerType === "touch") return;
                 if (!node.action && openTop !== null) setOpenTop(node.label);
               }}
             >

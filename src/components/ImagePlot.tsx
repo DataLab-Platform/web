@@ -530,8 +530,7 @@ export function ImagePlot({
   // Touch gestures of the compact layout (pan, pinch zoom): the view follows
   // the fingers, then ``viewRange`` takes the final range (see the manual
   // pan below).
-  const [imageHost, setImageHost] = useState<HTMLDivElement | null>(null);
-  usePinchZoom(imageHost, () => gdRef.current as PlotlyGraphDiv | null, {
+  usePinchZoom(() => gdRef.current as PlotlyGraphDiv | null, {
     enabled: touchLayout,
     onChange: (ranges, final) => {
       const range = { x: ranges.x, y: ranges.y };
@@ -1571,7 +1570,6 @@ export function ImagePlot({
 
   const imagePlotEl = (
     <div
-      ref={setImageHost}
       className={`image-plot-host${
         tool === "profiles"
           ? frozen

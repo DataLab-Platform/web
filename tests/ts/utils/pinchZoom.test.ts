@@ -47,17 +47,15 @@ describe("usePinchZoom", () => {
       frames.push(callback),
     );
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    const host = document.createElement("div");
     const graph = document.createElement("div") as PlotlyGraphDiv;
     graph._fullLayout = {
       _subplots: { cartesian: ["xy"] },
       xaxis: { range: [0, 100], _offset: 0, _length: 100 },
       yaxis: { range: [0, 100], _offset: 0, _length: 100 },
     };
-    host.appendChild(graph);
-    document.body.appendChild(host);
+    document.body.appendChild(graph);
     const hook = renderHook(
-      ({ enabled }) => usePinchZoom(host, () => graph, { enabled, onChange }),
+      ({ enabled }) => usePinchZoom(() => graph, { enabled, onChange }),
       { initialProps: { enabled: true } },
     );
     const touch = (type: string, x: number) => {
@@ -68,8 +66,23 @@ describe("usePinchZoom", () => {
       graph.dispatchEvent(event);
     };
     const flushFrames = () => frames.splice(0).forEach((frame) => frame(0));
-    return { hook, touch, flushFrames };
+    return { hook, touch, flushFrames, graph };
   }
+
+  it("leaves touches to Plotly while disabled (desktop layout)", () => {
+    const onChange = vi.fn();
+    const { hook, touch, graph } = setUp(onChange);
+    const plotly = vi.fn();
+    graph.addEventListener("touchstart", plotly);
+    touch("touchstart", 50);
+    expect(plotly).not.toHaveBeenCalled(); // Enabled: the gesture owns it.
+
+    hook.rerender({ enabled: false });
+    touch("touchstart", 50);
+    touch("touchmove", 80);
+    expect(plotly).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 
   it("finishes a gesture interrupted by disabling the hook", () => {
     // E.g. a tablet rotated during a pan, switching to the desktop layout:

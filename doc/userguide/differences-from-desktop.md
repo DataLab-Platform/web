@@ -69,14 +69,22 @@ The desktop application has no analogue because it never hits a memory wall of t
 
 ## Phones and tablets
 
-DataLab-Web also runs in the browser of a phone or a tablet. On a small screen (narrower than 900 px or lower than 500 px, which includes phones in landscape and tablets in portrait), it uses a **compact layout**:
+DataLab-Web also runs in the browser of a phone or a tablet. On a phone or a tablet (Android, iOS or iPadOS) whose touch screen is narrower than 900 px or lower than 500 px, which includes phones in both orientations and small tablets in portrait, it uses a **compact layout**:
 
 - **One panel at a time**, chosen with the tab bar at the bottom of the screen: **Objects** (signals and images tree), **Plot** and **Properties** (object panel: properties, processing, provenance, results). Tapping an object, or creating one with a processing, shows it on the plot.
 - **Menus in a drawer**, opened with the **☰** button; menus and submenus unfold under their entry.
 - **Dialogs fit the screen**, and their buttons stay visible at the bottom.
 - **Touch gestures on plots**: drag with one finger to pan, pinch with two fingers to zoom, double-tap to show the whole data; the toolbar of the plot offers zoom in, zoom out and autoscale.
 
-To keep the interface usable with a finger and the memory used by the tab low, the compact layout leaves out the **Macros** and **Notebooks** panels, the **AI Assistant**, the toolbar, the guided tour, the drag and drop of objects in the tree and the editing of regions of interest with a finger. Add `?layout=desktop` to the URL to use the usual layout on a small screen, or `?layout=compact` to try the compact layout on a large one. A DataLab-Web page embedded in a frame keeps the usual layout unless its URL requests the compact one.
+To keep the interface usable with a finger and the memory used by the tab low, the compact layout leaves out the **Macros** and **Notebooks** panels, the **AI Assistant**, the toolbar, the guided tour, the drag and drop of objects in the tree and the editing of regions of interest with a finger.
+
+Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the layout:
+
+- **Automatic** (default): the compact layout on phones and tablets with a small screen, as described above, the usual layout otherwise.
+- **Compact**: the compact layout on any screen, e.g. to try it on a computer. The browser remembers this choice.
+- **Desktop**: the usual layout until the page is reloaded. The browser does not remember this choice, because the menus of the usual layout do not fit on the screen of a phone.
+
+`?layout=compact` or `?layout=desktop` in the URL forces a layout for the page load. A DataLab-Web page embedded in a frame keeps the usual layout, unless its URL or its **View → Layout** menu requests the compact one.
 
 On a phone, the first load downloads about 60 MB (Python, the scientific packages and the application) and may take a minute or more on a mobile network; the browser caches them for the next visits.
 

@@ -621,6 +621,41 @@ export function buildViewActions(cb: ViewActionCallbacks): ActionDescriptor[] {
   ];
 }
 
+/** Callbacks for the View › Layout submenu. */
+export interface LayoutActionCallbacks {
+  /** Current choice: "auto" follows the device (see ``utils/layout``). */
+  preference: "auto" | "compact" | "desktop";
+  /** Choose (and save) the layout. */
+  onSetPreference: (preference: "auto" | "compact" | "desktop") => void;
+}
+
+/** Wire the View › Layout choices: automatic (compact layout on phones and
+ *  tablets only), compact or desktop. Available in both layouts, so that
+ *  the user can always switch back. */
+export function buildLayoutActions(
+  cb: LayoutActionCallbacks,
+): ActionDescriptor[] {
+  const choices: Array<{
+    preference: LayoutActionCallbacks["preference"];
+    label: string;
+  }> = [
+    { preference: "auto", label: "Automatic" },
+    { preference: "compact", label: "Compact" },
+    { preference: "desktop", label: "Desktop" },
+  ];
+  return choices.map(({ preference, label }) => ({
+    id: `view.layout.${preference}`,
+    label: t(label),
+    menuPath: `View/Layout/${label}`,
+    checkable: "radio" as const,
+    checked: cb.preference === preference,
+    enabled: () => true,
+    run: () => {
+      if (cb.preference !== preference) cb.onSetPreference(preference);
+    },
+  }));
+}
+
 /** Callbacks for the AI Assistant menu entries. */
 export interface AIAssistantActionCallbacks {
   /** Current visibility of the AI Assistant panel. */

@@ -122,15 +122,10 @@ export function SignalPlot({
     [data, extraSignals],
   );
   const plotHostRef = useRef<HTMLDivElement>(null);
-  // The host element as state, for the touch gestures of the compact layout.
-  const [plotHost, setPlotHost] = useState<HTMLDivElement | null>(null);
-  const setPlotHostRef = useCallback((element: HTMLDivElement | null) => {
-    plotHostRef.current = element;
-    setPlotHost(element);
-  }, []);
   usePinchZoom(
-    plotHost,
-    () => plotHost?.querySelector<PlotlyGraphDiv>(".js-plotly-plot") ?? null,
+    () =>
+      plotHostRef.current?.querySelector<PlotlyGraphDiv>(".js-plotly-plot") ??
+      null,
     { enabled: touchLayout },
   );
   const [plotWidth, setPlotWidth] = useState(() =>
@@ -787,7 +782,7 @@ export function SignalPlot({
 
   return (
     <div
-      ref={setPlotHostRef}
+      ref={plotHostRef}
       className="signal-plot-host"
       style={SIGNAL_PLOT_HOST_STYLE}
     >

@@ -55,17 +55,19 @@ function signalCount(page: Page): Promise<number> {
   return page.evaluate(async () => (await window.runtime.listSignals()).length);
 }
 
-/** Axis ranges of the plot shown in the central area. */
-function plotRanges(page: Page): Promise<{ x: number[]; y: number[] }> {
-  return page.evaluate((selector) => {
+/** Axis ranges of the plot shown in the central area, once Plotly has
+ *  drawn it (a new result remounts the plot). */
+async function plotRanges(page: Page): Promise<{ x: number[]; y: number[] }> {
+  const ranges = await page.waitForFunction((selector) => {
     const graph = document.querySelector(selector) as unknown as {
-      _fullLayout: { xaxis: { range: number[] }; yaxis: { range: number[] } };
-    };
-    return {
-      x: [...graph._fullLayout.xaxis.range],
-      y: [...graph._fullLayout.yaxis.range],
-    };
+      _fullLayout?: { xaxis: { range: number[] }; yaxis: { range: number[] } };
+    } | null;
+    const layout = graph?._fullLayout;
+    return layout
+      ? { x: [...layout.xaxis.range], y: [...layout.yaxis.range] }
+      : null;
   }, PLOT);
+  return ranges.jsonValue();
 }
 
 /** Spread two fingers from 80 to 240 px apart at the center of the plot
@@ -224,6 +226,9 @@ test.describe("compact layout on a phone — signals", () => {
       browserName !== "chromium",
       "Touch gestures are simulated with the Chrome DevTools Protocol",
     );
+    // The previous test added a result: pinch its plot, not the one it
+    // replaces.
+    await expect(page.locator(PLOT)).toContainText("moving_average");
     const before = await plotRanges(page);
     await pinchOut(page);
     await expect
@@ -242,6 +247,33 @@ test.describe("compact layout on a phone — signals", () => {
     await expect(page.locator(".workspace > aside.panel")).toBeVisible();
     await expect(page.locator(".workspace > .side-panel")).toBeVisible();
     await expect(page.locator(".compact-tab-bar")).toHaveCount(0);
+  });
+
+  test("lets the user choose the layout in View → Layout", async () => {
+    // Still 1280 x 800 (previous test): the desktop layout of a large tablet.
+    const html = page.locator("html");
+    const menubar = page.getByRole("menubar");
+    const chooseLayout = async (name: string) => {
+      await menubar.getByRole("menuitem", { name: "View" }).tap();
+      await menubar.getByRole("menuitem", { name: /^Layout/ }).tap();
+      await menubar.getByRole("menuitemradio", { name }).tap();
+    };
+    await chooseLayout("Compact");
+    await expect(html).toHaveAttribute("data-layout", "compact");
+    expect(
+      await page.evaluate(() => localStorage.getItem("datalab-web:layout")),
+    ).toBe("compact");
+
+    await page.getByRole("button", { name: "Open menu" }).tap();
+    await chooseLayout("Desktop");
+    await expect(html).toHaveAttribute("data-layout", "desktop");
+    // Not saved: on a phone, the desktop menus would be out of reach to
+    // undo it after a reload.
+    expect(
+      await page.evaluate(() => localStorage.getItem("datalab-web:layout")),
+    ).toBeNull();
+    await page.setViewportSize({ width: 412, height: 839 });
+    await expect(html).toHaveAttribute("data-layout", "desktop");
   });
 });
 

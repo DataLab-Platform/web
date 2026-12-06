@@ -49,6 +49,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { Toolbar } from "./components/Toolbar";
 import {
   buildAIAssistantActions,
+  buildLayoutActions,
   buildFeatureActions,
   buildHelpActions,
   buildImageAnalysisActions,
@@ -159,7 +160,7 @@ import { DraggableFloating } from "./components/DraggableFloating";
 import { type MacroPanelHandle } from "./components/MacroPanel";
 import { type NotebookPanelHandle } from "./components/notebook/NotebookPanel";
 import { useTheme } from "./utils/theme";
-import { useIsCompact } from "./utils/layout";
+import { useIsCompact, useLayoutPreference } from "./utils/layout";
 import { pickDirectoryRecursive, groupByFolder } from "./utils/pickDirectory";
 import { parseApplicationDeepLink } from "./utils/applicationDeepLink";
 import {
@@ -4883,6 +4884,9 @@ export default function App() {
 
   // Locale state powering the View › Language submenu.
   const { locale, setLocale, availableLocales } = useTranslation();
+  // Choice of the View › Layout submenu.
+  const { preference: layoutPreference, setPreference: setLayoutPreference } =
+    useLayoutPreference();
 
   const actions = useMemo(
     () => [
@@ -4949,6 +4953,10 @@ export default function App() {
         locale,
         availableLocales,
         onSetLocale: setLocale,
+      }),
+      ...buildLayoutActions({
+        preference: layoutPreference,
+        onSetPreference: setLayoutPreference,
       }),
       ...buildAIAssistantActions({
         visible: aiPanelVisible,
@@ -5137,6 +5145,8 @@ export default function App() {
       locale,
       setLocale,
       availableLocales,
+      layoutPreference,
+      setLayoutPreference,
     ],
   );
 

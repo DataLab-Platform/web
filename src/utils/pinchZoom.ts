@@ -227,10 +227,10 @@ export interface PinchZoomOptions {
 
 /**
  * Pan and pinch-zoom the Plotly graph found by ``getGraph`` with touch
- * gestures, for touches starting in ``host``.
+ * gestures starting on its plot area. Nothing is listened to while
+ * ``enabled`` is false: the plot then behaves as Plotly makes it.
  */
 export function usePinchZoom(
-  host: HTMLElement | null,
   getGraph: () => PlotlyGraphDiv | null,
   { enabled, onChange }: PinchZoomOptions,
 ): void {
@@ -240,7 +240,10 @@ export function usePinchZoom(
   onChangeRef.current = onChange;
 
   useEffect(() => {
-    if (!enabled || !host) return;
+    if (!enabled) return;
+    // The window gets the touches first (capture phase), so that Plotly,
+    // whose listeners are on the plot, never starts its own touch drag.
+    const host = window;
     let gesture: Gesture | null = null;
     let frame: number | null = null;
 
@@ -335,5 +338,5 @@ export function usePinchZoom(
       host.removeEventListener("touchend", onEnd, { capture: true });
       host.removeEventListener("touchcancel", onEnd, { capture: true });
     };
-  }, [host, enabled]);
+  }, [enabled]);
 }

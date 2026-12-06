@@ -18,10 +18,10 @@ interface MenuDropdownProps {
  * delegates ``run()``/``enabled()`` decisions to each leaf
  * ``ActionDescriptor``.
  *
- * Submenus open when the mouse hovers them, and on click or tap. Touch
- * screens emulate a hover just before the click of a tap: hovering is
- * therefore only honoured for a mouse, so that a tap opens a submenu (and
- * a second tap closes it) instead of opening and closing it at once.
+ * Submenus open when the mouse (or a pen) hovers them, and on click or tap.
+ * Touch screens emulate a hover just before the click of a tap: hovering
+ * is therefore ignored for a finger, so that a tap opens a submenu (and a
+ * second tap closes it) instead of opening and closing it at once.
  */
 export function MenuDropdown({
   nodes,
@@ -31,6 +31,8 @@ export function MenuDropdown({
 }: MenuDropdownProps) {
   const [openChild, setOpenChild] = useState<string | null>(null);
   const lastPointerType = useRef<string | null>(null);
+  const hovers = (pointerType: string | null) =>
+    openOnHover && (pointerType === "mouse" || pointerType === "pen");
   return (
     // Clicks inside the menu (separators, margins) must not reach the menu
     // bar item hosting it, which would close the menu.
@@ -60,12 +62,10 @@ export function MenuDropdown({
                 aria-haspopup="true"
                 aria-expanded={isOpen}
                 onPointerEnter={(event) => {
-                  if (openOnHover && event.pointerType === "mouse") {
-                    setOpenChild(node.path);
-                  }
+                  if (hovers(event.pointerType)) setOpenChild(node.path);
                 }}
                 onPointerLeave={(event) => {
-                  if (!openOnHover || event.pointerType !== "mouse") return;
+                  if (!hovers(event.pointerType)) return;
                   setOpenChild((c) => (c === node.path ? null : c));
                 }}
                 onPointerDown={(event) => {
@@ -75,12 +75,12 @@ export function MenuDropdown({
                   // The submenu is nested in its parent item: a click must
                   // not reach the parent, which would close the whole menu.
                   event.stopPropagation();
-                  const byMouse =
-                    openOnHover && lastPointerType.current === "mouse";
+                  const byHover = hovers(lastPointerType.current);
                   lastPointerType.current = null;
-                  // A mouse already opened it by hovering: keep it open.
+                  // A mouse or a pen already opened it by hovering: keep it
+                  // open.
                   setOpenChild((c) =>
-                    byMouse || c !== node.path ? node.path : null,
+                    byHover || c !== node.path ? node.path : null,
                   );
                 }}
               >

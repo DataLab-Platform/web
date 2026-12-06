@@ -126,5 +126,15 @@ describe("MenuDropdown", () => {
       fireEvent.pointerLeave(submenu(), { pointerType: "mouse" });
       expect(fft()).toBeNull();
     });
+
+    it("opens a submenu hovered by a pen, as with a mouse", () => {
+      render(<MenuDropdown nodes={nodes} state={state} onClose={vi.fn()} />);
+
+      fireEvent.pointerEnter(submenu(), { pointerType: "pen" });
+      expect(fft()).not.toBeNull();
+      fireEvent.pointerDown(submenu(), { pointerType: "pen" });
+      fireEvent.click(submenu());
+      expect(fft()).not.toBeNull();
+    });
   });
 });
