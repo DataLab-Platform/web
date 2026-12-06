@@ -101,3 +101,78 @@ export const COMPACT_PLOT_TITLE = {
   xanchor: "left",
   font: { size: 14 },
 } as const;
+
+/** Placement of the plot title of the desktop layout, whose modebar shows
+ *  at the top right on hover, at the height of the title:
+ *
+ *  * ``centered``: the centered title ends before the modebar;
+ *  * ``left``: the title, left-aligned on the plot area, ends before it;
+ *  * ``below``: the title is centered under the modebar, in a higher top
+ *    margin. */
+export type PlotTitleFit = "centered" | "left" | "below";
+
+export interface PlotTitleMetrics {
+  /** Width of the whole plot (Plotly graph div), in px. */
+  plotWidth: number;
+  /** Left margin of the plot area, in px. */
+  marginLeft: number;
+  /** Rendered width of the title text, in px (0 without title). */
+  titleWidth: number;
+  /** Width of the modebar, in px (0 without modebar). */
+  modebarWidth: number;
+}
+
+/** Room kept between the title and the modebar, which is itself 2 px away
+ *  from the right edge of the plot. */
+const PLOT_TITLE_MODEBAR_GAP = 8;
+
+/** Top margin of the desktop plots, holding the title and the modebar. */
+export const PLOT_TOP_MARGIN = 40;
+
+/** Top margin of the desktop plots when the title is under the modebar. */
+const PLOT_TOP_MARGIN_BELOW_MODEBAR = 64;
+
+/** Place the title of a desktop plot so that the modebar never covers it. */
+export function fitPlotTitle({
+  plotWidth,
+  marginLeft,
+  titleWidth,
+  modebarWidth,
+}: PlotTitleMetrics): PlotTitleFit {
+  if (titleWidth <= 0 || modebarWidth <= 0) return "centered";
+  const modebarLeft = plotWidth - modebarWidth - PLOT_TITLE_MODEBAR_GAP;
+  // Plotly centers the title on the whole plot (``xref: "container"``).
+  if ((plotWidth + titleWidth) / 2 <= modebarLeft) return "centered";
+  if (marginLeft + titleWidth <= modebarLeft) return "left";
+  return "below";
+}
+
+/** Plotly ``title`` and top margin of a desktop plot for ``fit``. */
+export function plotTitleLayout(
+  fit: PlotTitleFit,
+  text: string,
+): { title: Record<string, unknown>; marginTop: number } {
+  if (fit === "centered")
+    return { title: { text }, marginTop: PLOT_TOP_MARGIN };
+  const left = { text, x: 0, xref: "paper", xanchor: "left" };
+  if (fit === "left") return { title: left, marginTop: PLOT_TOP_MARGIN };
+  // Under the modebar, the title has the whole plot width: centering it
+  // there keeps a long title within a very narrow plot.
+  return {
+    title: { text, y: 1, yref: "paper", yanchor: "bottom", pad: { b: 8 } },
+    marginTop: PLOT_TOP_MARGIN_BELOW_MODEBAR,
+  };
+}
+
+/** Below this plot width, the desktop modebar (about 312 px) wraps onto two
+ *  rows: its secondary buttons are then removed. */
+export const NARROW_MODEBAR_PLOT_WIDTH = 400;
+
+/** Modebar buttons removed from narrow desktop plots; zooming, panning,
+ *  drawing and axis reset stay available. */
+export const NARROW_MODEBAR_REMOVED_BUTTONS = [
+  "toImage",
+  "sendDataToCloud",
+  "zoomIn2d",
+  "zoomOut2d",
+];
