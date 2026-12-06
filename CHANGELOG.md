@@ -55,6 +55,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - **JavaScript SDK — typed arrays are copied by default:** `addSignal`, `addImage` and `call` no longer detach (empty) the typed arrays of the host page: they are copied, so the page can keep using them, and two arrays sharing one buffer (e.g. X and Y views of the same buffer) no longer fail with a `DataCloneError`. The new `transferArrays: true` client option keeps the zero-copy transfer for large data: the arrays are then detached once sent, and a shared buffer is transferred once ([#119](https://github.com/DataLab-Platform/web/issues/119)).
 
+### Security
+
+- **HTML sanitization:** DataLab-Web now uses DOMPurify 3.5.1, which fixes two bypasses of its `SAFE_FOR_TEMPLATES` option. DataLab-Web does not use this option, so it was not affected.
+- **Development tools:** the development dependencies (ESLint and its transitive `cross-spawn`, `minimatch`, `ws` and `zod`) are updated to fix command injection on Windows and denial of service vulnerabilities; they are not part of the published application.
+
 ## [0.11.1] - 2026-11-12
 
 ### Fixed in 0.11.1
