@@ -4,16 +4,16 @@ DataLab-Web shares the **computation engine** (Sigima) with the desktop applicat
 
 ## Runtime
 
-| Topic           | Desktop DataLab            | DataLab-Web                                                                                                                         |
-| --------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Python          | System CPython             | Pyodide (CPython compiled to WebAssembly)                                                                                           |
-| GUI toolkit     | Qt + PlotPy                | React + TypeScript + Plotly.js                                                                                                      |
-| Plotting        | PlotPy (Qt)                | Plotly.js                                                                                                                           |
-| Multi-threading | Native threads / processes | Web Workers: computation runtime (default), macros (one worker plus a standby), notebooks (one shared worker), started on first use |
-| File system     | Native I/O                 | Browser file picker, OPFS                                                                                                           |
-| Persistence     | HDF5 on disk               | HDF5 save / open, IndexedDB cache of recent macros and notebooks                                                                    |
-| Memory          | System RAM (64-bit)        | ~2 GB wasm32 heap, optional OPFS on-disk spill                                                                                      |
-| Remote control  | XML-RPC, FastAPI Web API   | In-browser proxy, optional postMessage SDK                                                                                          |
+| Topic           | Desktop DataLab            | DataLab-Web                                                                                                   |
+| --------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Python          | System CPython             | Pyodide (CPython compiled to WebAssembly)                                                                     |
+| GUI toolkit     | Qt + PlotPy                | React + TypeScript + Plotly.js                                                                                |
+| Plotting        | PlotPy (Qt)                | Plotly.js                                                                                                     |
+| Multi-threading | Native threads / processes | Web Workers: computation runtime (default), macros (one worker plus a standby), notebooks (one shared worker) |
+| File system     | Native I/O                 | Browser file picker, OPFS                                                                                     |
+| Persistence     | HDF5 on disk               | HDF5 save / open, IndexedDB cache of recent macros and notebooks                                              |
+| Memory          | System RAM (64-bit)        | ~2 GB wasm32 heap, optional OPFS on-disk spill                                                                |
+| Remote control  | XML-RPC, FastAPI Web API   | In-browser proxy, optional postMessage SDK                                                                    |
 
 The first load downloads Pyodide (~10 MB) and installs Sigima via
 `micropip`; expect 30–60 s on a cold cache. Subsequent loads are served
@@ -76,7 +76,7 @@ DataLab-Web also runs in the browser of a phone or a tablet. On a phone or a tab
 - **Dialogs fit the screen**, and their buttons stay visible at the bottom.
 - **Touch gestures on plots**: drag with one finger to pan, pinch with two fingers to zoom, double-tap to show the whole data; the toolbar of the plot offers zoom in, zoom out and autoscale.
 
-To keep the interface usable with a finger and the memory used by the tab low, the compact layout leaves out the **Macros** and **Notebooks** panels, the **AI Assistant**, the toolbar, the guided tour, the drag and drop of objects in the tree and the editing of regions of interest with a finger.
+To keep the interface usable with a finger and the memory used by the tab low, the compact layout leaves out the **Macros** and **Notebooks** panels, the **AI Assistant**, the toolbar, the guided tour, the drag and drop of objects in the tree and the editing of regions of interest with a finger. Python then runs only for the workspace: the Python instances of macros and notebooks are not started, which saves about 1.9 GB of memory.
 
 Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the layout:
 
@@ -86,7 +86,7 @@ Computers keep the usual layout, whatever the size of their window and even with
 
 `?layout=compact` or `?layout=desktop` in the URL forces a layout for the page load. A DataLab-Web page embedded in a frame keeps the usual layout, unless its URL or its **View → Layout** menu requests the compact one.
 
-On a phone, the first load downloads about 60 MB (Python, the scientific packages and the application) and may take a minute or more on a mobile network; the browser caches them for the next visits.
+On a phone, the first load downloads about 60 MB (Python, the scientific packages and the application), which takes longer on a slow mobile network; the browser caches them for the next visits.
 
 ## Plugins
 

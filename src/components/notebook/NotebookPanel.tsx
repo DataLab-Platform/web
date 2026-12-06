@@ -106,9 +106,10 @@ interface NotebookPanelProps {
   /** Toggle the placement.  When omitted, no toggle button is
    *  rendered. */
   onTogglePlacement?: () => void;
-  /** The panel is shown (central tab or floating overlay): the kernel is
-   *  started when it is first shown, not at load time. */
-  active?: boolean;
+  /** Start the kernel when the panel is mounted, so that the first cell
+   *  runs fast (default). Disabled in the compact layout, where the panel
+   *  is not shown: the kernel is a Pyodide instance (hundreds of MB). */
+  preload?: boolean;
 }
 
 /**
@@ -178,7 +179,7 @@ export const NotebookPanel = forwardRef<
     onCountChanged,
     placement,
     onTogglePlacement,
-    active = false,
+    preload = true,
   },
   ref,
 ) {
@@ -391,23 +392,21 @@ export const NotebookPanel = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The kernel starts when the panel is first shown, so that the first
-  // cell runs fast, and not at load time: each kernel is a Pyodide
-  // instance (hundreds of MB), which matters on phones. A cell run from
-  // elsewhere starts it on demand.
+  // Start the kernel in advance, so that the first cell runs fast (see the
+  // ``preload`` prop). Otherwise, a cell run starts it on demand.
   useEffect(() => {
-    if (!active) return;
+    if (!preload) return;
     const r = getNbRuntime();
-    const preload = r.preload();
+    const started = r.preload();
     // ``preload`` marks a starting kernel as loading synchronously.
     setKernelStatus(r.getStatus());
-    preload
+    started
       .then(() => setKernelStatus(r.getStatus()))
       .catch((err) => {
         console.error("Notebook kernel preload failed:", err);
         setKernelStatus(r.getStatus());
       });
-  }, [active, getNbRuntime]);
+  }, [preload, getNbRuntime]);
 
   // Keep "Recent… (n)" exact whenever the cache changes, whoever changed
   // it (e.g. an entry recorded or evicted after the list was read).
