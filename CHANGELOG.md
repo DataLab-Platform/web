@@ -4,14 +4,14 @@ All notable changes to **DataLab-Web** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each pull request that introduces a user-visible change should add an entry to the `[Unreleased]` section; the release script promotes that section to a versioned heading at tag time.
 
-## [Unreleased]
+## [0.13.0] - 2026-12-07
 
-### Added
+### Added in 0.13.0
 
 - **Phones and tablets:** on a phone or a tablet (Android, iOS, iPadOS) with a small screen (narrower than 900 px or lower than 500 px), DataLab-Web uses a compact layout. It shows one panel at a time (objects, plot, properties) with a tab bar, the menus in a drawer and dialogs that fit the screen; plots pan with one finger and zoom with a pinch. The Macros and Notebooks panels, the AI Assistant and the guided tour are not shown in this layout, and the Python of the Macros and Notebooks panels is not started, which saves about 1.9 GB of memory. Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the Automatic, Compact or Desktop layout, and `?layout=compact` or `?layout=desktop` in the URL forces either layout for the page load (closes [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Embedded JavaScript SDK 1.1:** hosts can open data files, save workspaces, run built-in scientific tools on the selection, observe workspace changes and synchronize the theme (closes [Issue #144](https://github.com/DataLab-Platform/web/issues/144)).
 
-### Fixed
+### Fixed in 0.13.0
 
 - **Narrow plot area:** in a window a little smaller than full HD, e.g. on a 1366 × 768 laptop or with a 125 % display scale, the **Plot**, **Macros** and **Notebooks** tabs were drawn over the side panel tabs, and the plot toolbar hid the plot title when hovering the plot. The tabs now shrink and show only their icons when the central area is narrow, and the plot title moves to the left or under the toolbar, which keeps its essential buttons on one row (fixes [Issue #152](https://github.com/DataLab-Platform/web/issues/152)).
 - **Opening over plain HTTP:** opened over plain HTTP from an address other than `localhost`, e.g. a build opened from a phone on the local network or a deployment without HTTPS, DataLab-Web never became ready and showed _Failed to initialise Sigima — Cannot read properties of undefined (reading 'digest')_. It now starts there, with a notice explaining that storing data on disk, installing plugin wheels and saving the AI assistant API key need HTTPS (fixes [Issue #151](https://github.com/DataLab-Platform/web/issues/151)).
@@ -20,11 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.
 - **Embedded JavaScript SDK:** `selectObjects()` and `setCurrentPanel()` could resolve without changing the UI when their callbacks were not wired. The iframe bridge now wires these actions and reports an error if the UI is unavailable (fixes [Issue #143](https://github.com/DataLab-Platform/web/issues/143)).
 
-### Changed
+### Changed in 0.13.0
 
 - **Processing and TIFF import — Sigima 1.4.2:** supported grayscale TIFF stacks open as separate images in file order without changing pixel values. Image normalization preserves fractional intensities and rejects normalization by a zero maximum or sum. 2D peak detection keeps the strongest nearby peaks. Physical signal regions of interest include both endpoints and select samples correctly even when X values are decreasing or non-monotonic, including in **Replace X by other signal's Y**. These changes can affect results; incompatible recorded operations are not replayed with the new rules, and stored data is unchanged. See the [Sigima 1.4.2 release notes](https://github.com/DataLab-Platform/Sigima/releases/tag/v1.4.2) for details.
 
-### Security
+### Security in 0.13.0
 
 - **Plain-HTTP sessions:** the notice now warns against entering API keys or registry publishing tokens on a page served over HTTP. The development-server key endpoint also refuses non-local clients, even if they forge a `localhost` Host header.
 - **HTML sanitization:** DataLab-Web now uses DOMPurify 3.5.1, which fixes two bypasses of its `SAFE_FOR_TEMPLATES` option. DataLab-Web does not use this option, so it was not affected.
@@ -468,7 +468,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Welcome page surfacing the most common startup actions.
 - Remote-control / proxy bridges for host page integration.
 
-[Unreleased]: https://github.com/DataLab-Platform/web/compare/v0.12.2...HEAD
+[0.13.0]: https://github.com/DataLab-Platform/web/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/DataLab-Platform/web/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/DataLab-Platform/web/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/DataLab-Platform/web/compare/v0.11.1...v0.12.0
