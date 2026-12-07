@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Phones and tablets:** on a phone or a tablet (Android, iOS, iPadOS) with a small screen (narrower than 900 px or lower than 500 px), DataLab-Web uses a compact layout. It shows one panel at a time (objects, plot, properties) with a tab bar, the menus in a drawer and dialogs that fit the screen; plots pan with one finger and zoom with a pinch. The Macros and Notebooks panels, the AI Assistant and the guided tour are not shown in this layout, and the Python of the Macros and Notebooks panels is not started, which saves about 1.9 GB of memory. Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the Automatic, Compact or Desktop layout, and `?layout=compact` or `?layout=desktop` in the URL forces either layout for the page load (closes [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
+- **Embedded JavaScript SDK 1.1:** hosts can open data files, save workspaces, run built-in scientific tools on the selection, observe workspace changes and synchronize the theme (closes [Issue #144](https://github.com/DataLab-Platform/web/issues/144)).
+
 ### Fixed
 
 - **Narrow plot area:** in a window a little smaller than full HD, e.g. on a 1366 × 768 laptop or with a 125 % display scale, the **Plot**, **Macros** and **Notebooks** tabs were drawn over the side panel tabs, and the plot toolbar hid the plot title when hovering the plot. The tabs now shrink and show only their icons when the central area is narrow, and the plot title moves to the left or under the toolbar, which keeps its essential buttons on one row (fixes [Issue #152](https://github.com/DataLab-Platform/web/issues/152)).
@@ -13,26 +18,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **Menus — submenus:** clicking or tapping a submenu entry, such as **Processing → Fourier analysis**, closed the whole menu, so that touch screens could not reach the actions of a submenu; tapping another menu while a menu was open also closed it. A tap or a click now opens the submenu, and a second tap closes it (see [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
 - **Workspace order:** reopening an HDF5 workspace now preserves the order of its groups and objects (fixes [Issue #141](https://github.com/DataLab-Platform/web/issues/141)).
 - **Image comparison:** the grid now fits complete rasters into the available panel area without stretching them; the Spatial view keeps its calibrated axes.
-
 - **Embedded JavaScript SDK:** `selectObjects()` and `setCurrentPanel()` could resolve without changing the UI when their callbacks were not wired. The iframe bridge now wires these actions and reports an error if the UI is unavailable (fixes [Issue #143](https://github.com/DataLab-Platform/web/issues/143)).
+
+### Changed
+
+- **Processing and TIFF import — Sigima 1.4.2:** supported grayscale TIFF stacks open as separate images in file order without changing pixel values. Image normalization preserves fractional intensities and rejects normalization by a zero maximum or sum. 2D peak detection keeps the strongest nearby peaks. Physical signal regions of interest include both endpoints and select samples correctly even when X values are decreasing or non-monotonic, including in **Replace X by other signal's Y**. These changes can affect results; incompatible recorded operations are not replayed with the new rules, and stored data is unchanged. See the [Sigima 1.4.2 release notes](https://github.com/DataLab-Platform/Sigima/releases/tag/v1.4.2) for details.
+
+### Security
+
+- **Plain-HTTP sessions:** the notice now warns against entering API keys or registry publishing tokens on a page served over HTTP. The development-server key endpoint also refuses non-local clients, even if they forge a `localhost` Host header.
+- **HTML sanitization:** DataLab-Web now uses DOMPurify 3.5.1, which fixes two bypasses of its `SAFE_FOR_TEMPLATES` option. DataLab-Web does not use this option, so it was not affected.
+- **Development tools:** the development dependencies (ESLint and its transitive `cross-spawn`, `minimatch`, `ws` and `zod`) are updated to fix command injection on Windows and denial of service vulnerabilities; they are not part of the published application.
+
+## [0.12.2] - 2026-11-26
+
+### Fixed in 0.12.2
+
 - **DataLab logo:** on systems without the Century Gothic font, such as a fresh Windows 11 installation without Microsoft Office, the logo of the welcome screen and of the About dialog was displayed with another font. It now looks the same on every system (fixes [Issue #137](https://github.com/DataLab-Platform/web/issues/137)).
+
+## [0.12.1] - 2026-11-18
+
+### Changed in 0.12.1
 
 - **Camera characterization:** the bundled plugin is now 0.3.0. Camera results display LSB; photon transfer distinguishes measured saturation from a lower bound, and the dark ramp shows which pixels contribute to the summary. Recipe versions are unchanged.
 
-### Added
+### Fixed in 0.12.1
 
-- **Phones and tablets:** on a phone or a tablet (Android, iOS, iPadOS) with a small screen (narrower than 900 px or lower than 500 px), DataLab-Web uses a compact layout. It shows one panel at a time (objects, plot, properties) with a tab bar, the menus in a drawer and dialogs that fit the screen; plots pan with one finger and zoom with a pinch. The Macros and Notebooks panels, the AI Assistant and the guided tour are not shown in this layout, and the Python of the Macros and Notebooks panels is not started, which saves about 1.9 GB of memory. Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the Automatic, Compact or Desktop layout, and `?layout=compact` or `?layout=desktop` in the URL forces either layout for the page load (closes [Issue #149](https://github.com/DataLab-Platform/web/issues/149)).
-- **Embedded JavaScript SDK 1.1:** hosts can open data files, save workspaces, run built-in scientific tools on the selection, observe workspace changes and synchronize the theme (closes [Issue #144](https://github.com/DataLab-Platform/web/issues/144)).
+- **Provenance of application methods:** the Provenance panel now shows the method, plugin, parameters, inputs and other outputs of a recipe result. The provenance of a subsequent processing links back to that method (fixes [Issue #131](https://github.com/DataLab-Platform/web/issues/131)).
+- **JavaScript SDK and Angular integration:** changing an iframe URL while connecting could report an obsolete connection failure or accept a response from an earlier client. Pending connections are now cancelled when replaced, and only the current connection updates the Angular example's state (fixes [Issue #128](https://github.com/DataLab-Platform/web/issues/128)).
+
+## [0.12.0] - 2026-11-16
+
+### Added in 0.12.0
+
 - **New workspace:** **File → New workspace** starts a clean, untitled workspace without reloading DataLab-Web. Unsaved changes and running Python code are confirmed before they are discarded or stopped; saved files and recent macros and notebooks are kept (closes [Issue #102](https://github.com/DataLab-Platform/web/issues/102)).
 - **X-ray Radiography & NDT application:** DataLab-Web bundles the X-ray Radiography & NDT plugin: radiographic display, magnifications of several object planes, detector corrections, physical quantities, enhancement filters, image quality (SNR, CNR, duplex IQI) and NDT measurements (tangential wall thickness, indication detection), with simulated and real-data examples and a radiography simulator.
 - **Plugin analyses:** plugins can register analyses with `register_1_to_0`, as in DataLab Desktop: the menu lists them at their menu path (in the **Analysis** menu without one), and their result tables are attached to the object.
 - **Plugin instruments — restore defaults:** the window of a plugin instrument, e.g. the camera, oscilloscope or radiography simulators, has a new **Restore defaults** button, which sets the settings of the instrument back to their default values and refreshes the view ([#110](https://github.com/DataLab-Platform/web/issues/110)).
 - **Replace special values:** **Processing → Level adjustment → Replace special values…** replaces the NaN, +Inf and −Inf values of signals and images, each with its own strategy (zero, constant, minimum, maximum, mean or median; interpolation, fill or deletion for signals; statistics of the neighboring pixels for images), as in DataLab Desktop (closes [Issue #122](https://github.com/DataLab-Platform/web/issues/122)).
 
-### Fixed
+### Fixed in 0.12.0
 
-- **Provenance of application methods:** the results of application methods (e.g. "Dark current and hot pixels") showed _No provenance is recorded for this object_ in the **Provenance** panel, so their origin could not be consulted. The panel now shows the method, its plugin, its parameters, its inputs and its other results, with links to go to these objects; when a processing is applied to such a result, its provenance leads back to the method (fixes [Issue #131](https://github.com/DataLab-Platform/web/issues/131)).
-- **JavaScript SDK and Angular integration:** changing an iframe URL while connecting could report an obsolete connection failure or accept a response from an earlier client. Pending connections are now cancelled when replaced, and only the current connection updates the Angular example's state (fixes [Issue #128](https://github.com/DataLab-Platform/web/issues/128)).
 - **Documentation:** the user guide and SDK documentation now describe storage and transfer limits, plugin reload, notebook operations and cross-host comparison more accurately; the plugin link in the in-app guide works again (fixes [Issue #116](https://github.com/DataLab-Platform/web/issues/116)).
 - **Desktop-generated plugins:** a processing plugin created by DataLab Desktop could load without adding its menu action. Compatible plugins now expose and run their registered processings and analyses, including after reload; unsupported Desktop recipe launchers are reported, and ignored welcome tiles are identified in the plugin manager (fixes [Issue #94](https://github.com/DataLab-Platform/web/issues/94)).
 - **Application recipes — optional inputs:** a recipe could not be started when its proposed inputs left an optional slot empty, even when those inputs were valid. The input dialog now lets you confirm valid bindings without assigning an optional input ([#113](https://github.com/DataLab-Platform/web/issues/113)).
@@ -42,7 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **Plugin tools — `menu=False`:** a plugin declaring a tool with `PluginTool(..., menu=False)`, as DataLab Desktop allows, failed to load. As in DataLab Desktop, such a tool is now left out of the plugin's submenu of the _Plugins_ menu, the plugin placing it itself, and is still listed in the Applications dialog ([#119](https://github.com/DataLab-Platform/web/issues/119)).
 - **Angular integration example:** the frame component bound its URL to the iframe as a plain string, which Angular refuses for an iframe `src`. It now marks the URL as trusted only after checking that it targets one of the trusted DataLab-Web origins listed in the component, so a crafted URL cannot load another page ([#119](https://github.com/DataLab-Platform/web/issues/119)).
 
-### Changed
+### Changed in 0.12.0
 
 - **Processing — Sigima 1.4.1:** the browser uses the published Sigima 1.4.1 release, so these operations now give the same results as in DataLab Desktop 1.4.1 (fixes [Issue #121](https://github.com/DataLab-Platform/web/issues/121)):
   - **X-Y mode** uses only the common interval of the two signals (non-overlapping signals are refused), keeps only the samples within the region of interest of the first signal, takes the labels and units of the Y axes, refuses signals with different X units and pairs signals sharing the same X grid without interpolation; **Replace X by other signal's Y** also keeps only the samples within the region of interest;
@@ -54,12 +80,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   Calls of these operations recorded with Sigima 1.4.0 in workspaces or capsules are reported as not verifiable instead of being replayed with different results; stored data is not changed.
 
 - **JavaScript SDK — typed arrays are copied by default:** `addSignal`, `addImage` and `call` no longer detach (empty) the typed arrays of the host page: they are copied, so the page can keep using them, and two arrays sharing one buffer (e.g. X and Y views of the same buffer) no longer fail with a `DataCloneError`. The new `transferArrays: true` client option keeps the zero-copy transfer for large data: the arrays are then detached once sent, and a shared buffer is transferred once ([#119](https://github.com/DataLab-Platform/web/issues/119)).
-
-### Security
-
-- **Plain-HTTP sessions:** the notice now warns against entering API keys or registry publishing tokens on a page served over HTTP. The development-server key endpoint also refuses non-local clients, even if they forge a `localhost` Host header.
-- **HTML sanitization:** DataLab-Web now uses DOMPurify 3.5.1, which fixes two bypasses of its `SAFE_FOR_TEMPLATES` option. DataLab-Web does not use this option, so it was not affected.
-- **Development tools:** the development dependencies (ESLint and its transitive `cross-spawn`, `minimatch`, `ws` and `zod`) are updated to fix command injection on Windows and denial of service vulnerabilities; they are not part of the published application.
 
 ## [0.11.1] - 2026-11-12
 
@@ -448,7 +468,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Welcome page surfacing the most common startup actions.
 - Remote-control / proxy bridges for host page integration.
 
-[Unreleased]: https://github.com/DataLab-Platform/web/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/DataLab-Platform/web/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/DataLab-Platform/web/compare/v0.12.1...v0.12.2
+[0.12.1]: https://github.com/DataLab-Platform/web/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/DataLab-Platform/web/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/DataLab-Platform/web/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/DataLab-Platform/web/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DataLab-Platform/web/compare/v0.9.0...v0.10.0
