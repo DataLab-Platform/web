@@ -43,6 +43,7 @@ import {
   saveGeneratedFile,
   type SaveFileResult,
 } from "../utils/saveFile";
+import { isInsecureContext } from "../utils/secureContext";
 
 type Tab = "export" | "inspect" | "replay" | "revisions" | "registry";
 
@@ -1512,6 +1513,18 @@ function RegistryTab(
           data-testid="capsule-registry-token"
         />
       </label>
+      {isInsecureContext() && (
+        <p
+          className="capsule-note"
+          role="note"
+          data-testid="insecure-registry-token-warning"
+          style={{ color: "var(--text-danger, #c33)" }}
+        >
+          {t(
+            "This page is not served securely. Do not enter a publishing token here: the page code can be changed in transit, and an HTTP registry sends the token without encryption.",
+          )}
+        </p>
+      )}
       <div className="actions">
         <button
           type="button"

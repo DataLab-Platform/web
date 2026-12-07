@@ -17,7 +17,7 @@ import type { Plugin } from "vite";
  *   leaves the developer's machine.
  * - If the developer publishes the dev server (``vite --host``), any
  *   user reaching the endpoint can read the key. The plugin therefore
- *   refuses the request unless the request hostname looks local.
+ *   refuses requests unless both the hostname and the TCP peer are local.
  */
 export function openAiKeyDevEndpoint(): Plugin {
   return {
@@ -29,13 +29,7 @@ export function openAiKeyDevEndpoint(): Plugin {
           next();
           return;
         }
-        const host = (req.headers.host ?? "").split(":")[0];
-        const isLocal =
-          host === "localhost" ||
-          host === "127.0.0.1" ||
-          host === "[::1]" ||
-          host === "::1";
-        if (!isLocal) {
+        if (!isLocalRequest(req.headers.host, req.socket.remoteAddress)) {
           res.statusCode = 403;
           res.end("forbidden");
           return;
@@ -46,4 +40,36 @@ export function openAiKeyDevEndpoint(): Plugin {
       });
     },
   };
+}
+
+export function isLocalRequest(
+  hostHeader: string | undefined,
+  remoteAddress: string | undefined,
+): boolean {
+  if (!hostHeader || !isLoopbackAddress(remoteAddress)) return false;
+
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${hostHeader}`).hostname
+      .replace(/^\[|\]$/g, "")
+      .toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1"
+  );
+}
+
+function isLoopbackAddress(address: string | undefined): boolean {
+  const normalized = address?.toLowerCase().replace(/^::ffff:/, "");
+  if (normalized === "::1") return true;
+  if (!normalized) return false;
+
+  const octets = normalized.split(".");
+  return (
+    octets.length === 4 &&
+    octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255) &&
+    Number(octets[0]) === 127
+  );
 }
