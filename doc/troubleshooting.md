@@ -12,6 +12,8 @@ To add the exception: open `edge://settings/privacy` → _Security_ → _Manage 
 
 Browsers reserve some APIs to [secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts): pages served over HTTPS, or from `localhost` or `127.0.0.1`. A build opened over plain HTTP from another address, e.g. `npx vite preview --host` opened at `http://192.168.1.20:4173/` from a phone, or a self-hosted deployment without HTTPS, is not a secure context. DataLab-Web still starts there, shows a notice and disables the features that need a secure context: storing data on disk, installing plugin wheels and saving the AI assistant API key. Processing, plugins bundled with DataLab-Web, workspaces opened and saved as files, macros and notebooks keep working.
 
+**Security warning:** do not enter API keys or registry publishing tokens while the page is served over plain HTTP. HTTP does not protect the page code against modification in transit, even if a key is later sent to an HTTPS API; a publishing token sent to an `http://` registry also travels without encryption. Use HTTPS and a trusted network whenever you use secrets.
+
 To enable these features, serve DataLab-Web over HTTPS: behind a reverse proxy with a certificate, or through an HTTPS tunnel to the preview server. For a quick test with Chrome or Edge, including Chrome on Android, `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (`edge://flags/...` in Edge) can treat the address of the preview server, e.g. `http://192.168.1.20:4173`, as secure; use it only for addresses you trust.
 
 ## Force the in-thread runtime (`?runtime=main`)

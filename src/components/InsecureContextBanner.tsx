@@ -1,23 +1,9 @@
 import { useState, type ReactElement } from "react";
 import { t } from "../i18n/translate";
-
-/**
- * Notice shown when DataLab-Web is not served from a secure context.
- *
- * Over plain HTTP on an address other than ``localhost`` (e.g. a build
- * opened from a phone on the local network), browsers withhold the APIs
- * reserved to secure contexts. DataLab-Web still starts, but disables the
- * features relying on them: this dismissable banner says which ones, and
- * how to enable them.
- */
+import { isInsecureContext } from "../utils/secureContext";
 
 export const INSECURE_CONTEXT_DOC_URL =
   "https://github.com/DataLab-Platform/web/blob/main/doc/troubleshooting.md#opening-datalab-web-from-another-device-of-the-local-network";
-
-/** Whether the page runs outside a secure context. */
-export function isInsecureContext(): boolean {
-  return globalThis.isSecureContext === false;
-}
 
 export function InsecureContextBanner(): ReactElement | null {
   const [visible, setVisible] = useState(isInsecureContext);
@@ -33,6 +19,11 @@ export function InsecureContextBanner(): ReactElement | null {
         {t(
           "Storing data on disk, installing plugin wheels and saving the AI assistant API key are disabled. Open DataLab-Web over HTTPS, or at localhost, to enable them.",
         )}{" "}
+        <strong>
+          {t(
+            "Do not enter API keys or registry tokens here: HTTP does not protect the page code, and credentials sent to HTTP endpoints travel without encryption.",
+          )}
+        </strong>{" "}
         <a
           href={INSECURE_CONTEXT_DOC_URL}
           target="_blank"

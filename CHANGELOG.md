@@ -57,6 +57,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Security
 
+- **Plain-HTTP sessions:** the notice now warns against entering API keys or registry publishing tokens on a page served over HTTP. The development-server key endpoint also refuses non-local clients, even if they forge a `localhost` Host header.
 - **HTML sanitization:** DataLab-Web now uses DOMPurify 3.5.1, which fixes two bypasses of its `SAFE_FOR_TEMPLATES` option. DataLab-Web does not use this option, so it was not affected.
 - **Development tools:** the development dependencies (ESLint and its transitive `cross-spawn`, `minimatch`, `ws` and `zod`) are updated to fix command injection on Windows and denial of service vulnerabilities; they are not part of the published application.
 
