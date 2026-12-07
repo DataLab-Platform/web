@@ -23,6 +23,7 @@ import { getIoIconUrl } from "../../assets/ioIcons";
 import { getHelpIconUrl } from "../../assets/helpIcons";
 import { getH5IconUrl } from "../../assets/h5Icons";
 import { t } from "../../i18n/translate";
+import { useIsCompact } from "../../utils/layout";
 
 type Kind = "signal" | "image";
 
@@ -105,6 +106,9 @@ export function WelcomeView({
   onOpenReleaseNotes,
   onOpenAIAssistant,
 }: WelcomeViewProps) {
+  // The compact layout (phones) shows neither the AI Assistant nor the
+  // guided tour, which walks through the desktop layout.
+  const compact = useIsCompact();
   const startActions: QuickAction[] = [
     {
       iconUrl: getRootIconUrl("signal.svg"),
@@ -143,22 +147,26 @@ export function WelcomeView({
   ];
 
   const walkthroughActions: QuickAction[] = [
-    {
-      iconUrl: getHelpIconUrl("libre-gui-questions.svg"),
-      label: t("Ask the AI assistant"),
-      description: t(
-        "Chat with the built-in assistant to inspect, create and process your data.",
-      ),
-      onClick: onOpenAIAssistant,
-    },
-    {
-      iconUrl: getRootIconUrl("visualization.svg"),
-      label: t("Take the guided tour"),
-      description: t(
-        "A short interactive walk-through of the DataLab-Web workspace.",
-      ),
-      onClick: onStartTour,
-    },
+    ...(compact
+      ? []
+      : [
+          {
+            iconUrl: getHelpIconUrl("libre-gui-questions.svg"),
+            label: t("Ask the AI assistant"),
+            description: t(
+              "Chat with the built-in assistant to inspect, create and process your data.",
+            ),
+            onClick: onOpenAIAssistant,
+          },
+          {
+            iconUrl: getRootIconUrl("visualization.svg"),
+            label: t("Take the guided tour"),
+            description: t(
+              "A short interactive walk-through of the DataLab-Web workspace.",
+            ),
+            onClick: onStartTour,
+          },
+        ]),
     {
       iconUrl: getHelpIconUrl("libre-gui-help.svg"),
       label: t("Read the user guide"),

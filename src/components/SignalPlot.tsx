@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import { registerActivePlot } from "../aiassistant/plotCapture";
-import { usePlotlyTheme } from "../utils/plotlyTheme";
+import {
+  COMPACT_PLOT_CONFIG,
+  COMPACT_PLOT_TITLE,
+  NARROW_MODEBAR_REMOVED_BUTTONS,
+  plotTitleLayout,
+  usePlotlyTheme,
+} from "../utils/plotlyTheme";
+import { usePlotTitleFit } from "../utils/plotTitleFit";
 import { reduceSignalForPlot } from "../utils/signalLod";
 import {
   buildCurveTrace,
@@ -22,6 +29,8 @@ import {
   type SignalResultBundle,
 } from "./signalPlotLayout";
 import { useTheme } from "../utils/theme";
+import { useIsCompact } from "../utils/layout";
+import { usePinchZoom, type PlotlyGraphDiv } from "../utils/pinchZoom";
 import { t } from "../i18n/translate";
 import type {
   AnalysisResult,
@@ -109,11 +118,25 @@ export function SignalPlot({
   onEditAxisGroups,
 }: Props) {
   const plotlyTheme = usePlotlyTheme();
+  // Compact layout (touch screens): see ``COMPACT_PLOT_CONFIG``.
+  const touchLayout = useIsCompact() && !roiEditMode;
+  // Desktop layout: keep the title clear of the modebar in narrow plots.
+  const {
+    fit: titleFit,
+    narrowModebar,
+    trackPlot: trackTitleFit,
+  } = usePlotTitleFit();
   const allSignals = useMemo(
     () => [data, ...extraSignals],
     [data, extraSignals],
   );
   const plotHostRef = useRef<HTMLDivElement>(null);
+  usePinchZoom(
+    () =>
+      plotHostRef.current?.querySelector<PlotlyGraphDiv>(".js-plotly-plot") ??
+      null,
+    { enabled: touchLayout },
+  );
   const [plotWidth, setPlotWidth] = useState(() =>
     typeof window === "undefined"
       ? DEFAULT_SIGNAL_PLOT_WIDTH
@@ -680,13 +703,19 @@ export function SignalPlot({
     .map((group) => `${group.id}:${group.signalIds.join(",")}`)
     .join("|");
   const figureRevision = `${signalLayout.effectiveMode}:${orderedSignalIds}:${axisGroupsRevision}`;
-  const layout = useMemo(
-    () => ({
+  const layout = useMemo(() => {
+    const desktopTitle = plotTitleLayout(titleFit, data.title);
+    return {
       ...plotlyTheme,
       ...themedAxes,
-      title: { text: data.title },
+      // Compact layout: a left-aligned title, clear of the modebar.
+      title: touchLayout
+        ? { ...COMPACT_PLOT_TITLE, text: data.title }
+        : desktopTitle.title,
       autosize: true,
-      margin: { l: 70, r: 30, t: 40, b: 55 },
+      margin: touchLayout
+        ? { l: 50, r: 12, t: 40, b: 45 }
+        : { l: 70, r: 30, t: desktopTitle.marginTop, b: 55 },
       showlegend: resultTraces.length > 0 || extraSignals.length > 0,
       // The prefixed multi-layout revision makes Plotly fully reconcile each
       // single-trace update, adding ~300 ms for a 1M-sample source.
@@ -715,35 +744,44 @@ export function SignalPlot({
           }
         : undefined,
       ...(roiEditMode && drawGeometry ? { dragmode: "drawrect" as const } : {}),
+      ...(touchLayout ? { dragmode: "pan" as const } : {}),
       shapes: allShapes,
       annotations: allAnnotations,
-    }),
-    [
-      plotlyTheme,
-      themedAxes,
-      hasMultipleSignals,
-      data.title,
-      data.id,
-      oid,
-      resultTraces.length,
-      extraSignals.length,
-      figureRevision,
-      theme,
-      orderedSignalIds,
-      roiEditMode,
-      roi.length,
-      drawGeometry,
-      allShapes,
-      allAnnotations,
-    ],
-  );
+    };
+  }, [
+    plotlyTheme,
+    themedAxes,
+    hasMultipleSignals,
+    data.title,
+    data.id,
+    oid,
+    resultTraces.length,
+    extraSignals.length,
+    figureRevision,
+    theme,
+    orderedSignalIds,
+    roiEditMode,
+    roi.length,
+    drawGeometry,
+    allShapes,
+    allAnnotations,
+    touchLayout,
+    titleFit,
+  ]);
   const config = useMemo(
     () => ({
       responsive: true,
       displaylogo: false,
-      modeBarButtonsToAdd: roiEditMode
-        ? ["drawrect", "eraseshape"]
-        : ["drawline", "drawrect", "drawopenpath", "eraseshape"],
+      ...(touchLayout
+        ? COMPACT_PLOT_CONFIG
+        : {
+            modeBarButtonsToAdd: roiEditMode
+              ? ["drawrect", "eraseshape"]
+              : ["drawline", "drawrect", "drawopenpath", "eraseshape"],
+            ...(narrowModebar
+              ? { modeBarButtonsToRemove: NARROW_MODEBAR_REMOVED_BUTTONS }
+              : {}),
+          }),
       editable: false,
       edits: {
         annotationPosition: true,
@@ -752,7 +790,7 @@ export function SignalPlot({
         shapePosition: true,
       },
     }),
-    [roiEditMode],
+    [roiEditMode, touchLayout, narrowModebar],
   );
 
   return (
@@ -821,6 +859,7 @@ export function SignalPlot({
             onInitialized={(_fig, gd) => {
               registerActivePlot("signal", gd);
               syncPlotWidth(gd);
+              trackTitleFit(gd);
               // ``react-plotly.js`` does not type ``onRelayouting`` (the live,
               // per-frame drag event). Bind it imperatively so ROI drags update
               // the overlay/form continuously instead of only on mouse release.
@@ -840,6 +879,7 @@ export function SignalPlot({
             onUpdate={(_fig, gd) => {
               registerActivePlot("signal", gd);
               syncPlotWidth(gd);
+              trackTitleFit(gd);
             }}
             onPurge={() => registerActivePlot("signal", null)}
           />

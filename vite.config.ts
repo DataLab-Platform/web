@@ -66,6 +66,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Reserved TLD (RFC 2606), resolved by the browser of
+    // ``tests/e2e/insecure_context.spec.ts`` only: plain HTTP outside localhost
+    allowedHosts: ["datalab-web.test"],
     fs: {
       // Supports VITE_*_INSTALL_SPEC=/@fs/... during coordinated pre-release
       // development without exposing the rest of the workspace.

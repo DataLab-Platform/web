@@ -67,6 +67,27 @@ To lift that ceiling, DataLab-Web offers an opt-in **on-disk storage mode**, tog
 
 The desktop application has no analogue because it never hits a memory wall of this kind: this feature exists purely to work around the browser's WebAssembly memory model.
 
+## Phones and tablets
+
+DataLab-Web also runs in the browser of a phone or a tablet. On a phone or a tablet (Android, iOS or iPadOS) whose touch screen is narrower than 900 px or lower than 500 px, which includes phones in both orientations and small tablets in portrait, it uses a **compact layout**:
+
+- **One panel at a time**, chosen with the tab bar at the bottom of the screen: **Objects** (signals and images tree), **Plot** and **Properties** (object panel: properties, processing, provenance, results). Tapping an object, or creating one with a processing, shows it on the plot.
+- **Menus in a drawer**, opened with the **☰** button; menus and submenus unfold under their entry.
+- **Dialogs fit the screen**, and their buttons stay visible at the bottom.
+- **Touch gestures on plots**: drag with one finger to pan, pinch with two fingers to zoom, double-tap to show the whole data; the toolbar of the plot offers zoom in, zoom out and autoscale.
+
+To keep the interface usable with a finger and the memory used by the tab low, the compact layout leaves out the **Macros** and **Notebooks** panels, the **AI Assistant**, the toolbar, the guided tour, the drag and drop of objects in the tree and the editing of regions of interest with a finger. Python then runs only for the workspace: the Python instances of macros and notebooks are not started, which saves about 1.9 GB of memory.
+
+Computers keep the usual layout, whatever the size of their window and even with a touch screen. **View → Layout** chooses the layout:
+
+- **Automatic** (default): the compact layout on phones and tablets with a small screen, as described above, the usual layout otherwise.
+- **Compact**: the compact layout on any screen, e.g. to try it on a computer. The browser remembers this choice.
+- **Desktop**: the usual layout until the page is reloaded. The browser does not remember this choice, because the menus of the usual layout do not fit on the screen of a phone.
+
+`?layout=compact` or `?layout=desktop` in the URL forces a layout for the page load. A DataLab-Web page embedded in a frame keeps the usual layout, unless its URL or its **View → Layout** menu requests the compact one.
+
+On a phone, the first load downloads about 60 MB (Python, the scientific packages and the application), which takes longer on a slow mobile network; the browser caches them for the next visits.
+
 ## Plugins
 
 Built-in Python plugins live under `src/runtime/builtin_plugins/` and are discovered automatically at startup; user plugins are loaded from a local `.py` file via _Plugins → Manage plugins…_. The same dialog also lists the bundled **example plugins** (repo-root `plugins/examples/`, mirroring the desktop layout), which you can load on demand. The browser shim supports `register_computations()` and `action_for()`, but not the full desktop API: desktop welcome tiles are ignored with a warning, and recipe launchers are rejected. A wheel targeting both applications declares a Web entry point in `datalab.web_plugins`. See [Plugins](../plugins.md) for the practical guide and the list of differences.

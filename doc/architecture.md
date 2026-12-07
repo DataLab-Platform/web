@@ -69,7 +69,7 @@ Key facts:
 - The diagram shows the in-thread topology (`?runtime=main`). By default, `DataLabRuntime` and Pyodide #0 run in a dedicated kernel worker instead (see §3.3, _Worker-hosted runtime_).
 - **One Pyodide instance owns the object model** (`_MODEL` in
   `bootstrap.py`). All UI reads go through it.
-- **Macros and notebooks run in Web Workers** with their own Pyodide instances: one macro worker (plus a warm standby) and one notebook worker shared by all notebooks. Workers never touch the main object model directly: they call back to the main runtime through `proxyBridge`.
+- **Macros and notebooks run in Web Workers** with their own Pyodide instances: one macro worker (plus a warm standby) and one notebook worker shared by all notebooks. They start at load time, so that the first macro or cell runs at once, except in the compact layout of phones, which does not show their panels: there, they start only if code runs, an unused Pyodide instance costing hundreds of MB. Workers never touch the main object model directly: they call back to the main runtime through `proxyBridge`.
 - **Processing preview reuses the already-loaded computation runtime**. Python
   deep-copies the source, computes a temporary plotting payload, and never
   publishes the copy or result to the main object model.
@@ -486,6 +486,14 @@ iframe → host       {     type: "event",    name, payload?   }
 
 Synthetic method `get_protocol_version` lets clients negotiate
 compatibility independently of the application version.
+
+The React app publishes selection and panel actions through `selectionState.ts`; remote selection validates object IDs against the target tree before changing the visible panel. Since protocol 1.1, the bridge also forwards runtime workspace-mutation notifications to connected peers as `workspace-changed`. This invalidation event covers interactive mutations as well as RPC calls, but not clean workspace replacements.
+
+The remote `open_files` and `save_workspace` methods use `workspaceBridgeGate` and the runtime's existing data import and HDF5 serialization paths. When one HDF5 workspace or capsule is supplied, `open_files` delegates replacement to the same guarded workspace-reset flow as the app and imports accompanying files only after it succeeds. Export returns binary bytes without marking the workspace clean. The host can query `get_workspace_status` and subscribe to `workspace-state-changed` to invalidate its status after clean replacements as well as dirty-state changes.
+
+`list_tools` and `call_tool` expose the bounded scientific tool catalogue in `externalToolManifest.ts` and `externalTools.ts`. The host must confirm mutations; the catalogue excludes arbitrary code, plugins and macros. Processing and analysis use the existing runtime and provenance paths rather than a second computation implementation.
+
+The host can apply `set_theme` with `light` or `dark` without reloading or changing the persisted theme preference. React's shared theme context updates the app and plots; the user can still override the current theme with the app's toggle.
 
 ---
 

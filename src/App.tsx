@@ -14,9 +14,19 @@ import { useWorkspace } from "./runtime/WorkspaceContext";
 import { isDiskStorageSupported } from "./runtime/storageCapabilities";
 import { useBeforeUnloadGuard } from "./runtime/useBeforeUnloadGuard";
 import { useDocumentTitle } from "./runtime/useDocumentTitle";
-import { REMOTE_MODEL_CHANGED_EVENT } from "./runtime/remoteBridge";
+import { REMOTE_MODEL_CHANGED_EVENT } from "./runtime/modelEvents";
 import { workspaceBridgeGate } from "./runtime/workspaceBridgeGate";
-import { registerSelectionSource } from "./runtime/selectionState";
+import {
+  publishWorkspaceStatus,
+  registerOpenWorkspaceAction,
+  registerWorkspaceStatusAction,
+} from "./runtime/workspaceActions";
+import type { RemoteFile } from "./runtime/remoteFiles";
+import {
+  registerPanelAction,
+  registerSelectionAction,
+  registerSelectionSource,
+} from "./runtime/selectionState";
 import type {
   FeatureDescriptor,
   H5BrowserFile,
@@ -39,6 +49,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { Toolbar } from "./components/Toolbar";
 import {
   buildAIAssistantActions,
+  buildLayoutActions,
   buildFeatureActions,
   buildHelpActions,
   buildImageAnalysisActions,
@@ -71,7 +82,6 @@ import {
   CentralViewSwitcher,
   type CentralView,
 } from "./components/CentralViewSwitcher";
-import { MultiImagePlot, MULTI_IMAGE_LIMIT } from "./components/MultiImagePlot";
 import {
   bundleSignalResults,
   normalizeSignalLayoutMode,
@@ -83,6 +93,7 @@ import {
   LazyH5BrowserDialog as H5BrowserDialog,
   LazyImagePlot as ImagePlot,
   LazyInteractiveFitDialog as InteractiveFitDialog,
+  LazyMultiImagePlot,
   LazyMultiImageSpatialPlot as MultiImageSpatialPlot,
   LazyProfileDefinitionDialog as ProfileDefinitionDialog,
   LazyRoiGridDialog as RoiGridDialog,
@@ -125,6 +136,7 @@ import { ObjectPropertiesDialog } from "./components/ObjectPropertiesDialog";
 import { RoiPanel } from "./components/RoiPanel";
 import type { RoiDrawGeometry } from "./components/RoiPanel";
 import { RecoveryBanner } from "./components/RecoveryBanner";
+import { InsecureContextBanner } from "./components/InsecureContextBanner";
 import {
   SaveToDirectoryDialog,
   type SaveToDirectoryResult,
@@ -143,11 +155,13 @@ import {
 } from "./components/welcome/tourSteps";
 import { AISettingsDialog } from "./components/AIAssistant/AISettingsDialog";
 import { Splitter } from "./components/Splitter";
+import { CompactTabBar, type CompactPane } from "./components/CompactTabBar";
 import { FloatingDockStack } from "./components/FloatingDock";
 import { DraggableFloating } from "./components/DraggableFloating";
 import { type MacroPanelHandle } from "./components/MacroPanel";
 import { type NotebookPanelHandle } from "./components/notebook/NotebookPanel";
 import { useTheme } from "./utils/theme";
+import { useIsCompact, useLayoutPreference } from "./utils/layout";
 import { pickDirectoryRecursive, groupByFolder } from "./utils/pickDirectory";
 import { parseApplicationDeepLink } from "./utils/applicationDeepLink";
 import {
@@ -168,6 +182,7 @@ import {
 import { formatBytes } from "./utils/memory";
 import { imageCenter, imageExtent } from "./utils/pixelCenters";
 import { PendingHandle } from "./utils/pendingHandle";
+import { randomId } from "./utils/randomId";
 import { listRecent } from "./storage/recentStore";
 import type {
   AnalysisResult,
@@ -386,6 +401,7 @@ const SIGNAL_LAYOUT_MODE_KEY = "datalab-web.signal-layout-mode";
 // Multi-image view mode: ``false`` = read-only CSS grid (default),
 // ``true`` = spatial overlay honouring each image's x0/y0/dx/dy.
 const MULTI_IMAGE_SPATIAL_KEY = "datalab-web.multi-image-spatial";
+const MULTI_IMAGE_LIMIT = 6;
 
 function collectSupportedH5NodeIds(
   node: H5BrowserNode,
@@ -490,6 +506,14 @@ export default function App() {
   const treeKindRef = useRef<PanelKind>(treeKind);
   treeKindRef.current = treeKind;
   const [centralView, setCentralView] = useState<CentralView>("plot");
+  // Compact layout (phones, tablets in portrait): one panel at a time, the
+  // plot first, where the loading screen and the welcome page show.
+  const compact = useIsCompact();
+  const [compactPane, setCompactPane] = useState<CompactPane>("plot");
+  // The compact layout shows neither the Macros nor the Notebooks tab.
+  useEffect(() => {
+    if (compact && centralView !== "plot") setCentralView("plot");
+  }, [compact, centralView]);
   const [notebookPanel] = useState(
     () => new PendingHandle<NotebookPanelHandle>("Notebook panel"),
   );
@@ -1056,6 +1080,16 @@ export default function App() {
       })),
     [],
   );
+  // Compact layout: show a new current object (e.g. the result of a
+  // processing) on the plot, and analysis results on the object panel.
+  useEffect(() => {
+    if (compact && currentId !== null) setCompactPane("plot");
+  }, [compact, currentId]);
+  useEffect(() => {
+    if (compact && sideTabRequest?.tab === "results") {
+      setCompactPane("details");
+    }
+  }, [compact, sideTabRequest]);
 
   const theme = useTheme().theme;
 
@@ -1141,8 +1175,18 @@ export default function App() {
   useEffect(() => {
     if (!runtime) return;
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ panel: string | null }>).detail;
+      const detail = (
+        e as CustomEvent<{ panel: string | null; resultIds?: string[] }>
+      ).detail;
       const target = detail?.panel;
+      if (
+        target === treeKind &&
+        currentId &&
+        detail.resultIds?.includes(currentId)
+      ) {
+        requestSideTab("results", currentId);
+        setSideRefreshNonce((n) => n + 1);
+      }
       // ``refresh()`` only re-reads the tree/selection. When a
       // remote/macro/notebook/AI call mutates the *current* object's
       // metadata (title, axis labels/units, ROIs…) without changing
@@ -1170,7 +1214,7 @@ export default function App() {
     return () => {
       window.removeEventListener(REMOTE_MODEL_CHANGED_EVENT, handler);
     };
-  }, [runtime, treeKind, refresh]);
+  }, [runtime, treeKind, currentId, refresh, requestSideTab]);
 
   // Workspace-dirty tracking.
   //
@@ -1190,6 +1234,15 @@ export default function App() {
     });
     return unsubscribe;
   }, [runtime, markDirty]);
+
+  useEffect(() => {
+    registerWorkspaceStatusAction(() => ({ dirty: isWorkspaceDirty() }));
+    return () => registerWorkspaceStatusAction(null);
+  }, [isWorkspaceDirty]);
+
+  useEffect(() => {
+    publishWorkspaceStatus({ dirty: workspaceDirty });
+  }, [workspaceDirty, workspaceVersion]);
 
   // In on-disk storage mode, objects that could not be stored on disk after
   // an operation (storage quota exceeded, write error) stay in memory: the
@@ -1311,13 +1364,16 @@ export default function App() {
       if (centralView !== "plot" && ids.length > 0) {
         setCentralView("plot");
       }
+      // In the compact layout, the tree hides the plot: show the object
+      // that was just tapped.
+      if (compact && ids.length > 0) setCompactPane("plot");
       setSelectedIds(ids);
       setCurrentId(current);
       // Objects XOR groups (mirrors desktop): a group click passes the
       // selected group ids; any other selection clears the group selection.
       setSelectedGroupIds(groupIds ?? []);
     },
-    [centralView, setSelectedIds],
+    [centralView, compact, setSelectedIds],
   );
 
   // Track whether *any* selected object has a ROI, so the ROI "Remove
@@ -1383,6 +1439,44 @@ export default function App() {
     return () => registerSelectionSource(null);
   }, [selectedIds, currentId, centralView, treeKind]);
 
+  const remoteSelectionRevision = useRef(0);
+  useEffect(() => {
+    if (!runtime) return;
+    registerSelectionAction(async (ids, panel) => {
+      const kind = panel ?? treeKind;
+      const epoch = workspaceEpoch.current;
+      const revision = ++remoteSelectionRevision.current;
+      const targetTree = await runtime.getPanelTree(kind);
+      if (
+        workspaceEpoch.current !== epoch ||
+        treeKindRef.current !== treeKind ||
+        remoteSelectionRevision.current !== revision
+      ) {
+        throw new Error(
+          "The DataLab selection changed while the request was pending.",
+        );
+      }
+      const availableIds = new Set(
+        targetTree.groups.flatMap((group) =>
+          group.objects.map((obj) => obj.id),
+        ),
+      );
+      const missing = ids.filter((id) => !availableIds.has(id));
+      if (missing.length) {
+        throw new Error(
+          `Objects not found in ${kind} panel: ${missing.join(", ")}`,
+        );
+      }
+      setTreeKind(kind);
+      setCentralView("plot");
+      setTree(targetTree);
+      setSelectedIds(ids);
+      setCurrentId(ids[0] ?? null);
+      setSelectedGroupIds([]);
+    });
+    return () => registerSelectionAction(null);
+  }, [runtime, treeKind, setSelectedIds]);
+
   const handleTreeKindChange = useCallback(
     (kind: PanelKind) => {
       if (kind === treeKind) return;
@@ -1425,6 +1519,24 @@ export default function App() {
       setMacroFloating,
     ],
   );
+
+  useEffect(() => {
+    if (!runtime) return;
+    registerPanelAction(async (panel) => {
+      if (panel === "signal" || panel === "image") {
+        if (panel === treeKind) {
+          handleCentralViewChange("plot");
+        } else {
+          await refreshPanelKind(panel);
+        }
+      } else if (panel === "macro" || panel === "notebook") {
+        handleCentralViewChange(panel);
+      } else {
+        throw new Error(`Unknown DataLab panel: ${panel}`);
+      }
+    });
+    return () => registerPanelAction(null);
+  }, [runtime, treeKind, refreshPanelKind, handleCentralViewChange]);
 
   // Keep ``inactiveTree`` in sync with the panel the user *isn't*
   // looking at, so :class:`TitleWithLinks` can resolve cross-panel
@@ -1695,7 +1807,7 @@ export default function App() {
               values,
             );
           }
-          const commandId = crypto.randomUUID();
+          const commandId = randomId();
           const { results } = await runWithProgress<string[]>({
             title: t("Computing: {feature}", { feature: feature.label }),
             total: sourceIds.length,
@@ -3659,162 +3771,230 @@ export default function App() {
     [runtime, pendingRoiGrid, refresh, confirm],
   );
 
-  const handleNewWorkspace = useCallback(async () => {
-    if (!runtime || busy || workspaceResetPending.current) return;
-    workspaceResetPending.current = true;
-    setBusy(true);
-    setWorkspaceResetState("checking");
-    const gate = workspaceBridgeGate(runtime);
-    let prepared = false;
-    let paused = false;
-    let didReset = false;
-    let completed = false;
-    let failure: Error | null = null;
-    try {
-      const [macroWorkers, notebookWorkers] = await Promise.all([
-        import("./runtime/MacroRuntime"),
-        import("./notebook/NotebookRuntime"),
-      ]);
-      const assistantRunning = await runtime.prepareWorkspaceReset();
-      prepared = true;
-      const executing =
-        macroRunning.current ||
-        assistantRunning ||
-        macroWorkers.isPanelMacroExecuting(runtime) ||
-        notebookWorkers.isPanelNotebookExecuting(runtime);
-      let drained: Promise<void> | null = null;
-      if (!isWorkspaceDirty() && !executing) {
-        drained = gate.pause();
-        paused = true;
-        await drained;
+  const replaceWorkspace = useCallback(
+    async (file?: RemoteFile): Promise<string[] | null> => {
+      if (!runtime || busy || workspaceResetPending.current) {
+        if (file) throw new Error("The DataLab workspace is busy.");
+        return null;
       }
-      if (
-        (isWorkspaceDirty() || executing) &&
-        !(await confirm({
-          title: t("New workspace"),
-          message: t(
-            "Create a new workspace? Unsaved changes will be lost and running Python code will be stopped.",
-          ),
-          confirmLabel: t("Create"),
-          destructive: true,
-        }))
-      ) {
-        return;
-      }
-
-      didReset = true;
-      if (!drained) {
-        drained = gate.pause();
-        paused = true;
-      }
-      workspaceEpoch.current += 1;
-      flushSync(() => {
-        setWorkspaceResetState("resetting");
-        setWorkspacePanelsSuspended(true);
-        setSelectedIds([]);
-        setSelectedGroupIds([]);
-        setCurrentId(null);
-      });
-      macroWorkers.disposePanelMacroRuntime(runtime);
-      notebookWorkers.disposePanelNotebookRuntime(runtime);
-      await Promise.all([drained, runtime.stopWorkspaceMacro()]);
-
-      flushSync(() => {
-        setSelectedIds([]);
-        setSelectedGroupIds([]);
-        setCurrentId(null);
-      });
-      await runtime.resetAll({ silent: true });
-      const [{ emptyNotebook }, { notebookToJsonString }] = await Promise.all([
-        import("./notebook/types"),
-        import("./notebook/nbformat"),
-      ]);
-      const notebook = emptyNotebook();
-      await Promise.all([
-        runtime.createMacro(undefined, undefined, { silent: true }),
-        runtime.createNotebook(notebook.name, notebookToJsonString(notebook), {
-          silent: true,
-        }),
-      ]);
-      flushSync(() => {
-        setTreeKind("signal");
-        setCentralView("plot");
-        setWorkspaceVersion((version) => version + 1);
-        setKernelGeneration((generation) => generation + 1);
-        setWorkspacePanelsSuspended(false);
-      });
-      await Promise.all([
-        macroPanel.wait(MACRO_PANEL_TIMEOUT_MS),
-        notebookPanel.wait(MACRO_PANEL_TIMEOUT_MS),
-      ]);
-      const tree = await runtime.getPanelTree("signal");
-      flushSync(() => {
-        setTree(tree);
-        setSelectedIds([]);
-        setSelectedGroupIds([]);
-        setCurrentId(null);
-        setWorkspaceFilename(null);
-        setRecoveryBanner(null);
-        markClean();
-      });
-      completed = true;
-    } catch (error) {
-      failure = error instanceof Error ? error : new Error(String(error));
-    } finally {
-      if (paused && !didReset) {
-        gate.resume();
-        paused = false;
-      }
-      if (prepared) {
-        try {
-          await runtime.finishWorkspaceReset(didReset);
-        } catch (error) {
-          const cleanupError =
-            error instanceof Error ? error : new Error(String(error));
-          if (failure)
-            console.error("Workspace reset cleanup failed:", cleanupError);
-          else failure = cleanupError;
+      workspaceResetPending.current = true;
+      setBusy(true);
+      setWorkspaceResetState("checking");
+      const gate = workspaceBridgeGate(runtime);
+      let prepared = false;
+      let paused = false;
+      let didReset = false;
+      let completed = false;
+      let failure: Error | null = null;
+      let objectIds: string[] = [];
+      try {
+        const [macroWorkers, notebookWorkers] = await Promise.all([
+          import("./runtime/MacroRuntime"),
+          import("./notebook/NotebookRuntime"),
+        ]);
+        const assistantRunning = await runtime.prepareWorkspaceReset();
+        prepared = true;
+        const executing =
+          macroRunning.current ||
+          assistantRunning ||
+          macroWorkers.isPanelMacroExecuting(runtime) ||
+          notebookWorkers.isPanelNotebookExecuting(runtime);
+        let drained: Promise<void> | null = null;
+        if (!isWorkspaceDirty() && !executing) {
+          drained = gate.pause();
+          paused = true;
+          await drained;
         }
-      }
-      if (paused) gate.resume();
-      flushSync(() => {
-        setBusy(false);
-        if (failure) {
-          setWorkspaceResetState("error");
-          if (didReset) {
-            setWorkspacePanelsSuspended(false);
-            markDirty();
-          }
-        } else {
-          setWorkspaceResetState("idle");
-          if (completed) setWorkspaceResetId((id) => id + 1);
+        if (
+          (isWorkspaceDirty() || executing) &&
+          !(await confirm({
+            title: file ? t("Open workspace") : t("New workspace"),
+            message: file
+              ? t(
+                  "Open this workspace? Unsaved changes will be lost and running Python code will be stopped.",
+                )
+              : t(
+                  "Create a new workspace? Unsaved changes will be lost and running Python code will be stopped.",
+                ),
+            confirmLabel: file ? t("Open") : t("Create"),
+            destructive: true,
+          }))
+        ) {
+          return null;
         }
-      });
-      workspaceResetPending.current = false;
-      if (failure) {
-        await notify({
-          kind: "error",
-          title: t("New workspace"),
-          message: t(
-            "Could not create a new workspace. Some data may have changed: {error}",
-            { error: failure.message },
-          ),
+
+        didReset = true;
+        if (!drained) {
+          drained = gate.pause();
+          paused = true;
+        }
+        workspaceEpoch.current += 1;
+        flushSync(() => {
+          setWorkspaceResetState("resetting");
+          setWorkspacePanelsSuspended(true);
+          setSelectedIds([]);
+          setSelectedGroupIds([]);
+          setCurrentId(null);
         });
+        macroWorkers.disposePanelMacroRuntime(runtime);
+        notebookWorkers.disposePanelNotebookRuntime(runtime);
+        await Promise.all([drained, runtime.stopWorkspaceMacro()]);
+
+        flushSync(() => {
+          setSelectedIds([]);
+          setSelectedGroupIds([]);
+          setCurrentId(null);
+        });
+        let panel: PanelKind = "signal";
+        if (file) {
+          const bytes =
+            file.bytes instanceof Uint8Array
+              ? new Uint8Array(file.bytes)
+              : new Uint8Array(file.bytes.slice(0));
+          const loaded = /\.dlcapsule$/i.test(file.name)
+            ? await runtime.openWorkspaceCapsule(file.name, bytes, true)
+            : await runtime.openWorkspaceHdf5(file.name, bytes, true, {
+                silent: true,
+              });
+          if (loaded.signals === 0 && loaded.images > 0) panel = "image";
+          const trees = await Promise.all([
+            runtime.getPanelTree("signal"),
+            runtime.getPanelTree("image"),
+          ]);
+          objectIds = trees.flatMap((item) =>
+            item.groups.flatMap((group) =>
+              group.objects.map((object) => object.id),
+            ),
+          );
+        } else {
+          await runtime.resetAll({ silent: true });
+          const [{ emptyNotebook }, { notebookToJsonString }] =
+            await Promise.all([
+              import("./notebook/types"),
+              import("./notebook/nbformat"),
+            ]);
+          const notebook = emptyNotebook();
+          await Promise.all([
+            runtime.createMacro(undefined, undefined, { silent: true }),
+            runtime.createNotebook(
+              notebook.name,
+              notebookToJsonString(notebook),
+              {
+                silent: true,
+              },
+            ),
+          ]);
+        }
+        flushSync(() => {
+          setTreeKind(panel);
+          setCentralView("plot");
+          setWorkspaceVersion((version) => version + 1);
+          setKernelGeneration((generation) => generation + 1);
+          setWorkspacePanelsSuspended(false);
+        });
+        await Promise.all([
+          macroPanel.wait(MACRO_PANEL_TIMEOUT_MS),
+          notebookPanel.wait(MACRO_PANEL_TIMEOUT_MS),
+        ]);
+        const tree = await runtime.getPanelTree(panel);
+        flushSync(() => {
+          setTree(tree);
+          setSelectedIds([]);
+          setSelectedGroupIds([]);
+          setCurrentId(
+            file
+              ? (tree.groups.flatMap((group) => group.objects)[0]?.id ?? null)
+              : null,
+          );
+          setWorkspaceFilename(
+            file ? file.name.replace(/\.dlcapsule$/i, ".h5") : null,
+          );
+          setRecoveryBanner(null);
+          markClean();
+        });
+        completed = true;
+      } catch (error) {
+        failure = error instanceof Error ? error : new Error(String(error));
+      } finally {
+        if (paused && !didReset) {
+          gate.resume();
+          paused = false;
+        }
+        if (prepared) {
+          try {
+            await runtime.finishWorkspaceReset(didReset);
+          } catch (error) {
+            const cleanupError =
+              error instanceof Error ? error : new Error(String(error));
+            if (failure)
+              console.error("Workspace reset cleanup failed:", cleanupError);
+            else failure = cleanupError;
+          }
+        }
+        if (paused) gate.resume();
+        flushSync(() => {
+          setBusy(false);
+          if (failure) {
+            setWorkspaceResetState("error");
+            if (didReset) {
+              setWorkspacePanelsSuspended(false);
+              markDirty();
+            }
+          } else {
+            setWorkspaceResetState("idle");
+            if (completed) setWorkspaceResetId((id) => id + 1);
+          }
+        });
+        workspaceResetPending.current = false;
+        if (failure) {
+          if (!file) {
+            await notify({
+              kind: "error",
+              title: t("New workspace"),
+              message: t(
+                "Could not create a new workspace. Some data may have changed: {error}",
+                { error: failure.message },
+              ),
+            });
+          }
+        }
       }
-    }
-  }, [
-    runtime,
-    busy,
-    isWorkspaceDirty,
-    confirm,
-    setSelectedIds,
-    macroPanel,
-    notebookPanel,
-    setWorkspaceFilename,
-    markClean,
-    markDirty,
-    notify,
-  ]);
+      if (failure && file) {
+        throw new Error(
+          didReset
+            ? `Workspace opening failed; the workspace or running processes may have changed: ${failure.message}`
+            : failure.message,
+        );
+      }
+      return completed ? objectIds : null;
+    },
+    [
+      runtime,
+      busy,
+      isWorkspaceDirty,
+      confirm,
+      setSelectedIds,
+      macroPanel,
+      notebookPanel,
+      setWorkspaceFilename,
+      markClean,
+      markDirty,
+      notify,
+    ],
+  );
+
+  const handleNewWorkspace = useCallback(async () => {
+    await replaceWorkspace();
+  }, [replaceWorkspace]);
+
+  useEffect(() => {
+    registerOpenWorkspaceAction(async (file) => {
+      const ids = await replaceWorkspace(file);
+      if (ids === null) throw new Error("Workspace opening was cancelled.");
+      return ids;
+    });
+    return () => registerOpenWorkspaceAction(null);
+  }, [replaceWorkspace]);
 
   const handleSaveWorkspaceHdf5 = useCallback(async () => {
     if (!runtime) return;
@@ -4706,6 +4886,9 @@ export default function App() {
 
   // Locale state powering the View › Language submenu.
   const { locale, setLocale, availableLocales } = useTranslation();
+  // Choice of the View › Layout submenu.
+  const { preference: layoutPreference, setPreference: setLayoutPreference } =
+    useLayoutPreference();
 
   const actions = useMemo(
     () => [
@@ -4772,6 +4955,10 @@ export default function App() {
         locale,
         availableLocales,
         onSetLocale: setLocale,
+      }),
+      ...buildLayoutActions({
+        preference: layoutPreference,
+        onSetPreference: setLayoutPreference,
       }),
       ...buildAIAssistantActions({
         visible: aiPanelVisible,
@@ -4960,6 +5147,8 @@ export default function App() {
       locale,
       setLocale,
       availableLocales,
+      layoutPreference,
+      setLayoutPreference,
     ],
   );
 
@@ -5005,6 +5194,7 @@ export default function App() {
                 onCountChanged={setNotebookCount}
                 placement={notebookFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleNotebookFloating}
+                preload={!compact}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);
@@ -5053,6 +5243,7 @@ export default function App() {
                 onRunningChanged={handleMacroRunningChanged}
                 placement={macroFloating ? "floating" : "tab"}
                 onTogglePlacement={toggleMacroFloating}
+                preload={!compact}
                 onSetCurrentPanel={(panel) => {
                   if (panel === "signal" || panel === "image") {
                     handleTreeKindChange(panel);
@@ -5116,7 +5307,10 @@ export default function App() {
           actions={actions}
           state={actionState}
         />
-        {showToolbar && <Toolbar actions={actions} state={actionState} />}
+        {showToolbar && !compact && (
+          <Toolbar actions={actions} state={actionState} />
+        )}
+        <InsecureContextBanner />
         {recoveryBanner && (
           <RecoveryBanner
             macroCount={recoveryBanner.macros}
@@ -5124,8 +5318,14 @@ export default function App() {
             onDismiss={() => setRecoveryBanner(null)}
           />
         )}
-        <div className="workspace">
-          <aside className="panel" style={{ width: leftPanelWidth }}>
+        <div
+          className="workspace"
+          data-compact-pane={compact ? compactPane : undefined}
+        >
+          <aside
+            className="panel"
+            style={compact ? undefined : { width: leftPanelWidth }}
+          >
             <div data-tour="tree-kind-switcher">
               <TreeKindSwitcher
                 active={treeKind}
@@ -5147,30 +5347,38 @@ export default function App() {
                 onDeleteObjects={deleteObjects}
                 onMoveObjects={handleMoveObjects}
                 onObjectContextMenu={handleObjectContextMenu}
+                allowDrag={!compact}
               />
             </div>
           </aside>
-          <Splitter
-            side="left"
-            value={leftPanelWidth}
-            min={180}
-            max={500}
-            onChange={setLeftPanelWidth}
-            onCommit={persistLeftPanelWidth}
-            ariaLabel={t("Resize left panel")}
-          />
+          {!compact && (
+            <Splitter
+              side="left"
+              value={leftPanelWidth}
+              min={180}
+              max={500}
+              onChange={setLeftPanelWidth}
+              onCommit={persistLeftPanelWidth}
+              ariaLabel={t("Resize left panel")}
+            />
+          )}
           <main className="plot-area" data-tour="plot-host">
-            <div data-tour="central-view-switcher">
-              <CentralViewSwitcher
-                active={centralView}
-                onChange={handleCentralViewChange}
-                disabled={status !== "ready" || busy}
-                detached={{
-                  notebook: notebookFloating,
-                  macro: macroFloating,
-                }}
-              />
-            </div>
+            {!compact && (
+              <div
+                className="central-view-switcher-host"
+                data-tour="central-view-switcher"
+              >
+                <CentralViewSwitcher
+                  active={centralView}
+                  onChange={handleCentralViewChange}
+                  disabled={status !== "ready" || busy}
+                  detached={{
+                    notebook: notebookFloating,
+                    macro: macroFloating,
+                  }}
+                />
+              </div>
+            )}
             {/*
               Stable host divs for the Notebook / Macro panels.  They
               are *targets* for the panels' portal element (managed
@@ -5372,10 +5580,12 @@ export default function App() {
                       />
                     </Suspense>
                   ) : (
-                    <MultiImagePlot
-                      images={[imageData, ...extraImages]}
-                      totalSelected={selectedIds.length}
-                    />
+                    <Suspense fallback={null}>
+                      <LazyMultiImagePlot
+                        images={[imageData, ...extraImages]}
+                        totalSelected={selectedIds.length}
+                      />
+                    </Suspense>
                   )}
                 </div>
               )}
@@ -5452,15 +5662,17 @@ export default function App() {
           </main>
           {runtime && centralView === "plot" && (
             <>
-              <Splitter
-                side="right"
-                value={sidePanelWidth}
-                min={260}
-                max={900}
-                onChange={setSidePanelWidth}
-                onCommit={persistSidePanelWidth}
-                ariaLabel="Resize results panel"
-              />
+              {!compact && (
+                <Splitter
+                  side="right"
+                  value={sidePanelWidth}
+                  min={260}
+                  max={900}
+                  onChange={setSidePanelWidth}
+                  onCommit={persistSidePanelWidth}
+                  ariaLabel="Resize results panel"
+                />
+              )}
               <SidePanel
                 runtime={runtime}
                 currentId={currentId}
@@ -5470,7 +5682,7 @@ export default function App() {
                 tabRequest={sideTabRequest}
                 results={results}
                 onClearResults={handleClearResults}
-                width={sidePanelWidth}
+                width={compact ? undefined : sidePanelWidth}
                 onSelectObject={(id, kind) => void refreshPanelKind(kind, id)}
               />
             </>
@@ -5539,7 +5751,7 @@ export default function App() {
                 />
               </DraggableFloating>
             )}
-          {runtime && aiPanelVisible && aiPanelCollapsed && (
+          {runtime && !compact && aiPanelVisible && aiPanelCollapsed && (
             <button
               type="button"
               className="ai-floating-pill"
@@ -5551,7 +5763,7 @@ export default function App() {
               AI
             </button>
           )}
-          {runtime && aiPanelVisible && !aiPanelCollapsed && (
+          {runtime && !compact && aiPanelVisible && !aiPanelCollapsed && (
             <DraggableFloating
               storageKey="datalab-web.aiPanelFloating"
               defaultWidth={400}
@@ -5596,6 +5808,13 @@ export default function App() {
             </div>
           )}
         </div>
+        {compact && (
+          <CompactTabBar
+            active={compactPane}
+            onChange={setCompactPane}
+            treeKind={treeKind === "image" ? "image" : "signal"}
+          />
+        )}
         <GuidedTour
           open={tourOpen}
           steps={tourSteps}

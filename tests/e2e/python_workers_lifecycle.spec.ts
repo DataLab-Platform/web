@@ -69,6 +69,40 @@ async function openWorkspace(page: Page): Promise<void> {
     .toBe("DataLab-Web — ndt.h5");
 }
 
+/** Number of running workers whose script URL matches ``pattern``. */
+function workerCount(page: Page, pattern: RegExp): number {
+  return page.workers().filter((w) => pattern.test(w.url())).length;
+}
+
+test("macro and notebook Python start at load time on computers", async ({
+  page,
+}) => {
+  await disableQuickstartTemplate(page);
+  await page.goto("/");
+  await waitForRuntimeReady(page);
+  // The first macro or cell then runs at once, without waiting for Python.
+  await expect
+    .poll(() => workerCount(page, /notebookWorker/), { timeout: 60_000 })
+    .toBe(1);
+  await expect
+    .poll(() => workerCount(page, /macroWorker/), { timeout: 60_000 })
+    .toBeGreaterThanOrEqual(1);
+});
+
+test("the compact layout starts no Python for macros and notebooks", async ({
+  page,
+}) => {
+  await disableQuickstartTemplate(page);
+  await page.goto("/?layout=compact");
+  await waitForRuntimeReady(page);
+  // The compact layout of phones does not show these panels: their Python
+  // instances would cost about 2 GB of memory for nothing. On computers,
+  // they start within a second of the runtime being ready.
+  await page.waitForTimeout(5_000);
+  expect(workerCount(page, /notebookWorker/)).toBe(0);
+  expect(workerCount(page, /macroWorker/)).toBe(0);
+});
+
 test("opening workspaces does not pile up Python workers", async ({ page }) => {
   test.setTimeout(1_200_000);
   page.on("dialog", (dialog) => void dialog.accept());

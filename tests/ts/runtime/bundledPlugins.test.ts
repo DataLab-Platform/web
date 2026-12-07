@@ -45,4 +45,21 @@ describe.each(BUNDLED_PLUGIN_WHEELS)("bundled $distribution wheel", (wheel) => {
       "SHA-256 mismatch",
     );
   });
+
+  it("verifies its SHA-256 outside a secure context (no crypto.subtle)", async () => {
+    const bytes = await readFile(wheelPath);
+    const fetcher = vi.fn(async () => new Response(bytes, { status: 200 }));
+    // Plain HTTP on a LAN address: Web Crypto exposes getRandomValues only
+    vi.stubGlobal("crypto", {
+      getRandomValues: globalThis.crypto.getRandomValues.bind(
+        globalThis.crypto,
+      ),
+    });
+    try {
+      const loaded = await fetchBundledPluginWheel(wheel, fetcher);
+      expect(loaded.byteLength).toBe(wheel.sizeBytes);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

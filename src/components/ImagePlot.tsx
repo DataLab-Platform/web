@@ -10,7 +10,14 @@ import {
 } from "react";
 import Plot from "react-plotly.js";
 import { registerActivePlot } from "../aiassistant/plotCapture";
-import { usePlotlyTheme } from "../utils/plotlyTheme";
+import {
+  COMPACT_PLOT_CONFIG,
+  COMPACT_PLOT_TITLE,
+  NARROW_MODEBAR_REMOVED_BUTTONS,
+  plotTitleLayout,
+  usePlotlyTheme,
+} from "../utils/plotlyTheme";
+import { usePlotTitleFit } from "../utils/plotTitleFit";
 import { hexToRgba, roiLineColor } from "../runtime/plotStyles";
 import {
   buildRoiOverlays,
@@ -21,6 +28,8 @@ import {
 } from "./imageRoi";
 import { buildResultAnnotationBox } from "./resultBox";
 import { useTheme } from "../utils/theme";
+import { useIsCompact } from "../utils/layout";
+import { usePinchZoom, type PlotlyGraphDiv } from "../utils/pinchZoom";
 import { t } from "../i18n/translate";
 import {
   COLORMAP_CATEGORIES,
@@ -249,6 +258,15 @@ export function ImagePlot({
   useEffect(() => {
     if (roiEditMode && tool !== null) setTool(null);
   }, [roiEditMode, tool]);
+  // Compact layout (touch screens), except while drawing regions (ROI
+  // editing, statistics tool): see ``COMPACT_PLOT_CONFIG``.
+  const touchLayout = useIsCompact() && !roiEditMode && tool !== "stats";
+  // Desktop layout: keep the title clear of the modebar in narrow plots.
+  const {
+    fit: titleFit,
+    narrowModebar,
+    trackPlot: trackTitleFit,
+  } = usePlotTitleFit();
 
   // Reset transient tool state when the underlying image changes.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -389,6 +407,9 @@ export function ImagePlot({
   // on-screen plot-area size, both used to size the LOD raster. ``null``
   // view = full extent (fresh image / double-click reset).
   const [viewRange, setViewRange] = useState<ViewRange | null>(null);
+  // True while a touch gesture (compact layout) drives the view: like the
+  // manual pan, it relayouts each frame and sets ``viewRange`` once done.
+  const touchViewActiveRef = useRef(false);
   // User-selected modebar drag mode ("zoom" / "pan"). Echoed back into the
   // layout so a re-render never resets it to the default. ``null`` ⇒ Plotly
   // default ("zoom"). Reset when the image changes.
@@ -514,6 +535,22 @@ export function ImagePlot({
     | null
   >(null);
   const hoverOverlayRef = useRef<ImageHoverOverlayHandle>(null);
+
+  // Touch gestures of the compact layout (pan, pinch zoom): the view follows
+  // the fingers, then ``viewRange`` takes the final range (see the manual
+  // pan below).
+  usePinchZoom(() => gdRef.current as PlotlyGraphDiv | null, {
+    enabled: touchLayout,
+    onChange: (ranges, final) => {
+      const range = { x: ranges.x, y: ranges.y };
+      touchViewActiveRef.current = !final;
+      if (final) {
+        setViewRange(range);
+      } else if (gdRef.current) {
+        relayoutViewRange(gdRef.current, range);
+      }
+    },
+  });
 
   // Read the on-screen plot-area size (in CSS px) from Plotly's resolved
   // layout so the LOD raster targets the actual display resolution. Only
@@ -798,20 +835,25 @@ export function ImagePlot({
     // sizes the windowed LOD bitmap so the decimated image matches the view.
     const xRange = displayRange.x;
     const yRange = displayRange.y;
+    const desktopTitle = plotTitleLayout(titleFit, data.title || "");
     return {
       ...plotlyTheme,
-      title: { text: data.title || "" },
+      title: touchLayout
+        ? { ...COMPACT_PLOT_TITLE, text: data.title || "" }
+        : desktopTitle.title,
       autosize: true,
       uirevision: data.id,
-      margin: {
-        l: 60,
-        // Reserve extra room on the right so the legend can sit past
-        // the colorbar without overlapping it (only needed when there
-        // are analysis results to label).
-        r: resultTraces.length > 0 ? 140 : 30,
-        t: 40,
-        b: 50,
-      },
+      margin: touchLayout
+        ? { l: 45, r: resultTraces.length > 0 ? 140 : 12, t: 40, b: 40 }
+        : {
+            l: 60,
+            // Reserve extra room on the right so the legend can sit past
+            // the colorbar without overlapping it (only needed when there
+            // are analysis results to label).
+            r: resultTraces.length > 0 ? 140 : 30,
+            t: desktopTitle.marginTop,
+            b: 50,
+          },
       images: layoutImages,
       xaxis: {
         ...plotlyTheme.xaxis,
@@ -910,6 +952,8 @@ export function ImagePlot({
     roi.length,
     tool,
     drawGeometry,
+    touchLayout,
+    titleFit,
   ]);
 
   const plotConfig = useMemo(
@@ -926,13 +970,20 @@ export function ImagePlot({
       edits: {
         shapePosition: tool === "stats",
       },
-      modeBarButtonsToAdd: roiEditMode
-        ? ["drawrect", "drawcircle", "drawclosedpath", "eraseshape"]
-        : tool === "stats"
-          ? ["drawrect", "eraseshape"]
-          : [],
+      ...(touchLayout
+        ? COMPACT_PLOT_CONFIG
+        : {
+            modeBarButtonsToAdd: roiEditMode
+              ? ["drawrect", "drawcircle", "drawclosedpath", "eraseshape"]
+              : tool === "stats"
+                ? ["drawrect", "eraseshape"]
+                : [],
+            ...(narrowModebar
+              ? { modeBarButtonsToRemove: NARROW_MODEBAR_REMOVED_BUTTONS }
+              : {}),
+          }),
     }),
-    [roiEditMode, tool],
+    [roiEditMode, tool, touchLayout, narrowModebar],
   );
 
   const handleHover = useCallback(
@@ -1275,6 +1326,7 @@ export function ImagePlot({
           // and non-uniform), so ignore Plotly's pan relayout there; we still
           // capture box-zoom (which only relayouts on release).
           userDragmode !== "pan" &&
+          !touchViewActiveRef.current &&
           (ax0 !== undefined ||
             ax1 !== undefined ||
             ay0 !== undefined ||
@@ -1508,6 +1560,7 @@ export function ImagePlot({
         gdRef.current = gd as unknown as typeof gdRef.current;
         registerActivePlot("image", gd);
         readPlotPx(gdRef.current);
+        trackTitleFit(gd);
         // ``react-plotly.js`` does not type ``onRelayouting`` (the live,
         // per-frame drag event). Bind it imperatively so ROI drags update
         // the overlay/form continuously instead of only on mouse release.
@@ -1522,6 +1575,7 @@ export function ImagePlot({
         gdRef.current = gd as unknown as typeof gdRef.current;
         registerActivePlot("image", gd);
         readPlotPx(gdRef.current);
+        trackTitleFit(gd);
       }}
       onPurge={() => {
         gdRef.current = null;

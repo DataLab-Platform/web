@@ -7,6 +7,8 @@
  * by a stable plugin identifier (filename + SHA-256 of the source).
  */
 
+import { sha256Hex } from "../utils/sha256";
+
 const STORAGE_KEY = "datalab-web/trusted-plugins";
 
 export interface TrustEntry {
@@ -39,13 +41,7 @@ export async function hashSource(source: string): Promise<string> {
 }
 
 export async function hashBytes(bytes: Uint8Array): Promise<string> {
-  const data = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", data);
-  const digestBytes = Array.from(new Uint8Array(digest));
-  return digestBytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(bytes);
 }
 
 export function isPluginHashTrusted(filename: string, hash: string): boolean {

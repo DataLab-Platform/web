@@ -43,6 +43,9 @@ interface Props {
   ) => void;
   /** Open a context menu for object *oid* at viewport coordinates. */
   onObjectContextMenu?: (oid: string, x: number, y: number) => void;
+  /** Objects can be dragged to reorder them (default). Disabled on touch
+   *  layouts, where a long press would start a drag by accident. */
+  allowDrag?: boolean;
 }
 
 /** Imperative API exposed by ``ObjectTree`` to parent components. */
@@ -86,6 +89,7 @@ export const ObjectTree = forwardRef<ObjectTreeHandle, Props>(
       onDeleteObjects,
       onMoveObjects,
       onObjectContextMenu,
+      allowDrag = true,
     } = props;
 
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -501,7 +505,7 @@ export const ObjectTree = forwardRef<ObjectTreeHandle, Props>(
                           else itemElementsRef.current.delete(o.id);
                         }}
                         className={cls}
-                        draggable
+                        draggable={allowDrag}
                         onDragStart={(e) => handleDragStart(o.id, e)}
                         onDragEnd={handleDragEnd}
                         onDragOver={(e) => {

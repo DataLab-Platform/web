@@ -144,6 +144,10 @@ interface Props {
   /** Toggle the placement.  When omitted, no toggle button is
    *  rendered. */
   onTogglePlacement?: () => void;
+  /** Start Python when the panel is mounted, so that the first Run is fast
+   *  (default). Disabled in the compact layout, where the panel is not
+   *  shown: each macro worker is a Pyodide instance (hundreds of MB). */
+  preload?: boolean;
 }
 
 interface MacroState extends MacroMeta {
@@ -182,6 +186,7 @@ export const MacroPanel = forwardRef<MacroPanelHandle, Props>(
       theme,
       placement,
       onTogglePlacement,
+      preload = true,
     }: Props,
     ref,
   ) {
@@ -277,15 +282,21 @@ export const MacroPanel = forwardRef<MacroPanelHandle, Props>(
         onModelChanged: (panel) => callbacksRef.current.onModelChanged(panel),
       };
       macroRtRef.current = rt;
-      void rt
-        .preload()
-        .catch((error: unknown) =>
-          console.error("Macro worker preload failed:", error),
-        );
       return () => {
         if (macroRtRef.current === rt) macroRtRef.current = null;
       };
     }, [runtime, kernelGeneration]);
+
+    // Start Python in advance, so that the first Run is fast (see the
+    // ``preload`` prop). Otherwise, a macro run starts it on demand.
+    useEffect(() => {
+      if (!preload) return;
+      void macroRtRef.current
+        ?.preload()
+        .catch((error: unknown) =>
+          console.error("Macro worker preload failed:", error),
+        );
+    }, [preload, runtime, kernelGeneration]);
 
     // ---------------------------------------------------------------------
     // Initial load: ask Python for macros; if empty try localStorage mirror;

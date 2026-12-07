@@ -1469,16 +1469,26 @@ input {
   background: var(--panel-alt);
 }
 
+/* The tab bar is the container of its own width queries: the central
+   area narrows with the object tree, the side panel and the window. */
+.central-view-switcher-host {
+  container: central-view-switcher / inline-size;
+  flex: 0 0 auto;
+}
+
 .central-view-switcher {
   display: flex;
   justify-content: flex-start;
   border-bottom: 1px solid var(--border);
   background: var(--panel-alt);
+  /* Never draw the tabs over the side panel, whatever their width. */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .central-view-switcher-tab {
-  flex: 0 0 auto;
-  min-width: 160px;
+  flex: 0 1 160px;
+  min-width: 0;
   padding: 5px 10px;
   background: transparent;
   border: none;
@@ -1496,6 +1506,26 @@ input {
 
 .central-view-switcher-tab:last-child {
   border-right: none;
+}
+
+.central-view-switcher-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow central area: icon-only tabs (the label stays the accessible
+   name and the tooltip of the tab). */
+@container central-view-switcher (max-width: 420px) {
+  .central-view-switcher-tab {
+    flex: 0 0 auto;
+    padding: 5px 14px;
+  }
+
+  .central-view-switcher-tab-label {
+    display: none;
+  }
 }
 
 .central-view-switcher-tab:hover:not(:disabled) {
@@ -5449,7 +5479,7 @@ input {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: 6px;
   padding: 6px;
   overflow: auto;
@@ -5458,7 +5488,7 @@ input {
 .multi-image-cell {
   display: flex;
   flex-direction: column;
-  min-height: 220px;
+  min-height: 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -5522,11 +5552,9 @@ input {
   color: #fff;
 }
 
-/* Canvas-based thumbnail wrapper.  ``aspect-ratio`` (set inline on
- * the wrapper) preserves the image's physical proportions so non-
- * square images render correctly without stretching. */
 .multi-image-canvas-wrap {
-  flex: 1 1 auto;
+  flex: 1;
+  container-type: size;
   min-height: 0;
   position: relative;
   display: flex;
@@ -5537,9 +5565,6 @@ input {
 }
 
 .multi-image-canvas {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
   height: auto;
   /* Pixel-perfect upscaling — preview thumbnails should not blur. */
   image-rendering: pixelated;
@@ -6987,4 +7012,397 @@ input {
 .guided-tour-card-nav button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------------
+   Compact layout (phones, tablets in portrait) — see src/utils/layout.tsx.
+   One panel at a time above a bottom tab bar, menus in a drawer, dialogs
+   fitted to the screen and touch-sized controls. Rules are scoped to
+   ``:root[data-layout="compact"]`` so they also reach the dialogs, which
+   are rendered outside of ``.app``.
+   ------------------------------------------------------------------------ */
+
+:root[data-layout="compact"] {
+  --compact-header-height: 48px;
+}
+
+:root[data-layout="compact"] .app {
+  /* Dynamic height: on phones, ``100vh`` includes the area hidden by the
+     browser's address bar. */
+  height: 100dvh;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* No double-tap zoom (nor its tap delay); pinch zoom and scrolling are
+     kept. */
+  touch-action: manipulation;
+}
+
+/* Header: menu button, brand, status while loading, theme toggle. */
+:root[data-layout="compact"] .menubar {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 2px;
+  height: var(--compact-header-height);
+  padding: env(safe-area-inset-top) 4px 0;
+}
+
+:root[data-layout="compact"] .menubar h1 {
+  margin-right: 4px;
+  font-size: 16px;
+}
+
+:root[data-layout="compact"] .menubar .spacer {
+  min-width: 4px;
+}
+
+:root[data-layout="compact"] .menubar .status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menubar-drawer-toggle,
+:root[data-layout="compact"] .menubar-theme-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+:root[data-layout="compact"] .menubar-theme-toggle {
+  font-size: 18px;
+}
+
+/* Menu drawer: the menus unfold as an accordion. */
+:root[data-layout="compact"] .menubar-nav--drawer {
+  display: none;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer.open {
+  display: block;
+  position: fixed;
+  top: calc(var(--compact-header-height) + env(safe-area-inset-top));
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 900;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-top {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-top:hover,
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-top.open {
+  background: transparent;
+  border-color: var(--border);
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-top-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-top-label::after {
+  content: "\25BE";
+  color: var(--text-dim);
+}
+
+:root[data-layout="compact"]
+  .menubar-nav--drawer
+  .menubar-top.open
+  > .menubar-top-label {
+  background: var(--hover-bg);
+  font-weight: 600;
+}
+
+:root[data-layout="compact"]
+  .menubar-nav--drawer
+  .menubar-top.open
+  > .menubar-top-label::after {
+  content: "\25B4";
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-icon-action {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menubar-icon-action__icon {
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-dropdown {
+  position: static;
+  min-width: 0;
+  padding: 0 0 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-item {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 15px;
+  white-space: normal;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-item-submenu:hover {
+  background: transparent;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-icon-slot {
+  width: 20px;
+  height: 20px;
+  margin-left: calc(16px * var(--menu-depth, 1) + 8px);
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-icon-img {
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-label {
+  padding: 12px 0;
+}
+
+:root[data-layout="compact"] .menubar-nav--drawer .menu-arrow {
+  margin-right: 16px;
+  font-size: 15px;
+}
+
+:root[data-layout="compact"]
+  .menubar-nav--drawer
+  .menu-item-submenu[aria-expanded="true"]
+  > .menu-arrow {
+  transform: rotate(90deg);
+}
+
+:root[data-layout="compact"]
+  .menubar-nav--drawer
+  .menu-item-submenu
+  > .menu-dropdown {
+  flex: 1 0 100%;
+  --menu-depth: 2;
+}
+
+:root[data-layout="compact"]
+  .menubar-nav--drawer
+  .menu-item-submenu
+  .menu-item-submenu
+  > .menu-dropdown {
+  --menu-depth: 3;
+}
+
+/* One panel at a time: the hidden panels keep their size, so that the
+   plot is laid out (and sized) while the tree or the object panel shows. */
+:root[data-layout="compact"] .app > .workspace {
+  position: relative;
+  overflow: hidden;
+}
+
+:root[data-layout="compact"] .workspace > aside.panel,
+:root[data-layout="compact"] .workspace > .plot-area,
+:root[data-layout="compact"] .workspace > .side-panel {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  border: 0;
+  visibility: hidden;
+}
+
+:root[data-layout="compact"]
+  .workspace[data-compact-pane="objects"]
+  > aside.panel,
+:root[data-layout="compact"] .workspace[data-compact-pane="plot"] > .plot-area,
+:root[data-layout="compact"]
+  .workspace[data-compact-pane="details"]
+  > .side-panel {
+  z-index: 1;
+  visibility: visible;
+}
+
+:root[data-layout="compact"] .side-panel-popout,
+:root[data-layout="compact"] .floating-dock-stack {
+  display: none;
+}
+
+:root[data-layout="compact"] .userguide-floating-host {
+  inset: 0;
+  z-index: 2;
+  width: auto;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Bottom tab bar. */
+.compact-tab-bar {
+  flex: 0 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--panel-alt);
+  border-top: 1px solid var(--border);
+}
+
+.compact-tab-bar-tabs {
+  display: flex;
+}
+
+.compact-tab {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+  border-top: 2px solid transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.compact-tab.active {
+  color: var(--text);
+  font-weight: 600;
+  border-top-color: var(--accent, #2d7ff9);
+}
+
+/* Touch screens keep the hover state after a tap: the accent background of
+   hovered buttons would stick to the tapped tab or menu button. */
+.compact-tab:hover:not(:disabled),
+.menubar-drawer-toggle:hover:not(:disabled),
+:root[data-layout="compact"] .menubar-theme-toggle:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.compact-tab.active:hover:not(:disabled) {
+  border-top-color: var(--accent, #2d7ff9);
+}
+
+.compact-tab-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* Phones in landscape: lower header and tab bar, to leave room for the plot. */
+@media (max-height: 499px) {
+  :root[data-layout="compact"] {
+    --compact-header-height: 40px;
+  }
+
+  .menubar-drawer-toggle,
+  :root[data-layout="compact"] .menubar-theme-toggle {
+    height: 40px;
+  }
+
+  .compact-tab {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px;
+  }
+
+  .compact-tab-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+:root[data-layout="compact"] .toast-host {
+  right: 8px;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  left: 8px;
+  max-width: none;
+}
+
+/* Dialogs fit the screen; their buttons stay visible at the bottom. */
+:root[data-layout="compact"] .overlay > .card {
+  box-sizing: border-box;
+  width: calc(100vw - 16px);
+  /* !important: some dialogs set their minimum width inline. */
+  min-width: 0 !important;
+  max-width: none !important;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 14px 14px 0;
+}
+
+:root[data-layout="compact"] .overlay .card .actions {
+  position: sticky;
+  bottom: 0;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 0 12px;
+  background: var(--panel);
+}
+
+:root[data-layout="compact"] .overlay .card .actions button {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+/* 16 px fields: iOS zooms the page on the focus of a smaller field. */
+:root[data-layout="compact"]
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+:root[data-layout="compact"] select,
+:root[data-layout="compact"] textarea {
+  font-size: 16px;
+}
+
+/* Plots: the plot handles touch gestures (pan, pinch zoom), not the page. */
+:root[data-layout="compact"] .plot-area .js-plotly-plot {
+  touch-action: none;
+}
+
+:root[data-layout="compact"] .image-tools-toolbar {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }

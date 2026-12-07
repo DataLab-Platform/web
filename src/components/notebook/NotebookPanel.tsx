@@ -106,6 +106,10 @@ interface NotebookPanelProps {
   /** Toggle the placement.  When omitted, no toggle button is
    *  rendered. */
   onTogglePlacement?: () => void;
+  /** Start the kernel when the panel is mounted, so that the first cell
+   *  runs fast (default). Disabled in the compact layout, where the panel
+   *  is not shown: the kernel is a Pyodide instance (hundreds of MB). */
+  preload?: boolean;
 }
 
 /**
@@ -175,6 +179,7 @@ export const NotebookPanel = forwardRef<
     onCountChanged,
     placement,
     onTogglePlacement,
+    preload = true,
   },
   ref,
 ) {
@@ -267,7 +272,7 @@ export const NotebookPanel = forwardRef<
     return ntbRuntimeRef.current;
   }, [runtime, kernelGeneration]);
 
-  // Preload kernel + restore last-open notebooks on first mount.
+  // Restore last-open notebooks on first mount.
   // Guarded with a ref so React 18 StrictMode (which runs effects twice
   // in dev) doesn't race two async restores against each other and
   // accidentally spawn a fresh empty notebook that wins the setState.
@@ -281,14 +286,6 @@ export const NotebookPanel = forwardRef<
       };
     }
     initStartedRef.current = true;
-    const r = getNbRuntime();
-    setKernelStatus("loading");
-    r.preload()
-      .then(() => setKernelStatus(r.getStatus()))
-      .catch((err) => {
-        console.error("Notebook kernel preload failed:", err);
-        setKernelStatus("idle");
-      });
 
     void (async () => {
       // Initial hydration must not flag the workspace as dirty:
@@ -394,6 +391,22 @@ export const NotebookPanel = forwardRef<
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Start the kernel in advance, so that the first cell runs fast (see the
+  // ``preload`` prop). Otherwise, a cell run starts it on demand.
+  useEffect(() => {
+    if (!preload) return;
+    const r = getNbRuntime();
+    const started = r.preload();
+    // ``preload`` marks a starting kernel as loading synchronously.
+    setKernelStatus(r.getStatus());
+    started
+      .then(() => setKernelStatus(r.getStatus()))
+      .catch((err) => {
+        console.error("Notebook kernel preload failed:", err);
+        setKernelStatus(r.getStatus());
+      });
+  }, [preload, getNbRuntime]);
 
   // Keep "Recent… (n)" exact whenever the cache changes, whoever changed
   // it (e.g. an entry recorded or evicted after the list was read).

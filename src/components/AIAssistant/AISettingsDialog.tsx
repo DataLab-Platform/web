@@ -24,6 +24,7 @@ import {
 } from "../../aiassistant/settings";
 import type { ProviderSettings } from "../../aiassistant/types";
 import { t } from "../../i18n/translate";
+import { isInsecureContext } from "../../utils/secureContext";
 
 interface Props {
   onClose: () => void;
@@ -203,6 +204,17 @@ export function AISettingsDialog({ onClose, onSaved }: Props) {
               placeholder="sk-…"
               autoComplete="off"
             />
+            {isInsecureContext() && (
+              <small
+                role="note"
+                data-testid="insecure-api-key-warning"
+                style={{ color: "var(--text-danger, #c33)" }}
+              >
+                {t(
+                  "This page is not served securely. Do not enter an API key here: the page code can be changed in transit, even if your endpoint uses HTTPS.",
+                )}
+              </small>
+            )}
             <small style={{ color: "var(--text-dim)" }}>
               {t(
                 "Encrypted at rest in this browser (AES-GCM, non-extractable key in IndexedDB). This protects against passive disk reads but not against malicious code running in this page. Leave blank for local endpoints that don't require authentication.",
