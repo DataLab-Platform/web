@@ -4,6 +4,8 @@ All notable changes to **DataLab-Web** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each pull request that introduces a user-visible change should add an entry to the `[Unreleased]` section; the release script promotes that section to a versioned heading at tag time.
 
+## [Unreleased]
+
 ## [0.13.0] - 2026-12-07
 
 ### Added in 0.13.0
@@ -468,6 +470,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Welcome page surfacing the most common startup actions.
 - Remote-control / proxy bridges for host page integration.
 
+[Unreleased]: https://github.com/DataLab-Platform/web/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/DataLab-Platform/web/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/DataLab-Platform/web/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/DataLab-Platform/web/compare/v0.12.0...v0.12.1
