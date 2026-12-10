@@ -389,6 +389,10 @@ export function AIAssistantPanel({
   }, [controller, pendingConfirm]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Some IMEs report the confirmation key as 229 even after composition ends.
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void handleSend();

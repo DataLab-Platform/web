@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- **AI Assistant:** pressing Enter to confirm text composed with an input method (IME), such as Japanese, Chinese or Korean, no longer sends an unfinished prompt. Outside composition, Enter and Ctrl+Enter still send, and Shift+Enter inserts a newline (fixes [Issue #162](https://github.com/DataLab-Platform/web/issues/162)).
+
 ## [0.13.0] - 2026-12-07
 
 ### Added in 0.13.0
