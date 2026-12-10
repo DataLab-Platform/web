@@ -119,6 +119,54 @@ describe("AIAssistantPanel", () => {
     });
   });
 
+  it.each(["{Enter}", "{Control>}{Enter}{/Control}"])(
+    "sends a multiline prompt with %s after Shift+Enter",
+    async (shortcut) => {
+      const fetch = mockOpenAI([{ content: "Reply received" }]);
+      vi.stubGlobal("fetch", fetch);
+      render(<AIAssistantPanel runtime={fakeRuntime()} onSaveMacro={noSave} />);
+      const textarea = screen.getByLabelText(/AI Assistant input/i);
+      const user = userEvent.setup();
+      await user.type(textarea, "First line");
+      fetch.mockClear();
+      await user.keyboard("{Shift>}{Enter}{/Shift}Second line");
+      expect(textarea).toHaveValue("First line\nSecond line");
+      expect(fetch).not.toHaveBeenCalled();
+
+      await user.keyboard(shortcut);
+
+      expect(await screen.findByText("Reply received")).toBeInTheDocument();
+      expect(textarea).toHaveValue("");
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    { isComposing: true, keyCode: 13 },
+    { isComposing: false, keyCode: 229 },
+  ])("does not send a composing Enter (%j)", async (composition) => {
+    const fetch = mockOpenAI([{ content: "Reply received" }]);
+    vi.stubGlobal("fetch", fetch);
+    render(<AIAssistantPanel runtime={fakeRuntime()} onSaveMacro={noSave} />);
+    const textarea = screen.getByLabelText(/AI Assistant input/i);
+    const user = userEvent.setup();
+    await user.type(textarea, "Draft");
+    fetch.mockClear();
+
+    const accepted = fireEvent.keyDown(textarea, {
+      key: "Enter",
+      ...composition,
+    });
+
+    expect(accepted).toBe(true);
+    expect(textarea).toHaveValue("Draft");
+    expect(fetch).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Reply received")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("opens a confirmation dialog for mutating tool calls and honours rejection", async () => {
     vi.stubGlobal(
       "fetch",
